@@ -28,7 +28,7 @@ stage 2 here. Don't build a second endpoint for it.
 | Stage | Status | Commit |
 | --- | --- | --- |
 | 1. `careLog: all, view, create` (Part 1) | ✅ | 074be31 |
-| 2. `care: all, view, create, update` (Part 2) | ⬜ | |
+| 2. `care: all, view, create, update` (Part 2) | ✅ | 699348a |
 
 ### Decisions and deviations
 
