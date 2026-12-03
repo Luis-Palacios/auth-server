@@ -9,7 +9,7 @@ import { adminAc, defaultStatements } from 'better-auth/plugins/admin/access';
 // record, without it only to the caller's own groups and their active members (for guests: the guests
 // in the guest groups they lead). The scope itself is enforced by membership-management.
 // smallGroupReports follows the smallGroups scope. There is no `guests: delete` on purpose.
-// `careLog: all` lifts a scope too, its own (see its comment).
+// `careLog: all` and `care: all` lift a scope too, their own (see their comments).
 const appStatement = {
 	// `setStatus` marks a member inactive or reactivates them, and is also what lets a caller see the
 	// reason, note and status history (inactive-members spec, rules 4 and 5).
@@ -32,6 +32,13 @@ const appStatement = {
 	// `update` or `delete`: people edit and delete only their own entries, checked by authorship in
 	// membership-management (rule 10).
 	careLog: ['all', 'view', 'create'],
+	// A care (acompañamiento) follows something going on with people: owners, status, next check-in, its
+	// stream of updates (care spec, rules 14-39). `all` opens every care whatever its visibility, and lets
+	// the caller do what owners do (status, check-in, owners, visibility, editing). Without `all`, which
+	// cares a caller can open is decided per care (owner, its people's leaders, or all leaders: rule 18),
+	// in membership-management. `update` is adding updates and taking a care nobody owns; owner-only
+	// actions are checked by ownership on top (rule 40).
+	care: ['all', 'view', 'create', 'update'],
 } as const;
 
 // Kept out of `appStatement` on purpose: elder spreads that, and this must stay admin-only. Holding
@@ -80,6 +87,7 @@ export const smallGroupLeader = accessControl.newRole({
 	smallGroups: ['view', 'update', 'manageMembers'],
 	smallGroupReports: ['view', 'create', 'update', 'delete'],
 	careLog: ['view', 'create'],
+	care: ['view', 'create', 'update'],
 });
 
 // Same as smallGroupLeader for now. A separate role so it can grow on its own.
@@ -90,6 +98,7 @@ export const deacon = accessControl.newRole({
 	smallGroups: ['view', 'update', 'manageMembers'],
 	smallGroupReports: ['view', 'create', 'update', 'delete'],
 	careLog: ['view', 'create'],
+	care: ['view', 'create', 'update'],
 });
 
 // Every role the admin plugin accepts (src/lib/auth.ts) and the only valid values for user.role.

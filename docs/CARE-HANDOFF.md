@@ -41,6 +41,15 @@ stage 2 here. Don't build a second endpoint for it.
   (175). No live session or decoded token was checked (no servers started).
 - Review (spec-reviewer): no blockers. Fixed: the header comment in `statements.ts` now names
   `careLog: all` among the scope-lifting actions.
+- Stage 2: `GET /internal/users/with-permission` is already on `main` (`src/routes/internal/users.ts`),
+  so the "stop after stage 2" caveat above doesn't apply. The handoff matched the spec (rules 18, 20,
+  40); nothing else changed. The header comment in `statements.ts` now names `care: all` next to
+  `careLog: all`.
+- Stage 2 check: `permissionsFor` run through `tsx` (throwaway script, not committed) for all six
+  roles, a missing role, `null` and `"toString"`; all as expected, `careLog` unchanged. `pnpm
+  typecheck` clean, `pnpm exec biome check src docs` clean (the whole-repo `biome check .` still fails
+  on `main` on the same unrelated files as stage 1), `pnpm test` passes (175). No live session or
+  decoded token was checked (no servers started).
 
 ## Stage 1: `careLog` (Part 1, branch `feature/care-log`)
 
