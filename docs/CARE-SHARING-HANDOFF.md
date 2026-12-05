@@ -10,14 +10,18 @@ Branch **`feature/care-sharing`**. Each stage: `pnpm typecheck`, `pnpm exec biom
 
 | Stage | Status | Commit |
 | --- | --- | --- |
-| 0. Handoff | [ ] | (this commit) |
-| 1. Email template `care-log-shared.tsx` (en/es) | [ ] | |
-| 2. Registry entry `care-log.shared`, push copy, tests | [ ] | |
-| 3. Docs | [ ] | |
+| 0. Handoff | [x] | `2199075` |
+| 1. Email template `care-log-shared.tsx` (en/es) | [x] | `9f50990` |
+| 2. Registry entry `care-log.shared`, push copy, tests | [x] | `fcace38` |
+| 3. Docs | [x] | (this commit) |
 
 ### Decisions and deviations
 
-- (none yet)
+- Stage 1: the spec gives subject, body, button, and why line, not the **eyebrow and heading** the email shell needs. Eyebrow *Care shared* / *Cuidado compartido*; the heading is the subject (matching `report-submitted.tsx`).
+- Stage 1: apostrophes are typographic (*You’re*, *you’re*), matching every other email template; the spec writes them straight.
+- Stage 1: moved `formatCalendarWith` and `formatRowDate` into `src/emails/shared/meeting-date.ts` so `care-log-shared.tsx` and `src/notifications/push-copy.ts` share the exact same UTC short-date helper without duplicating it.
+- Verification: `pnpm exec biome check .` fails on pre-existing tracked files outside `src/` (`.agents/` and `.claude/`); `pnpm exec biome check src` is clean.
+- Not checked here: `pnpm email:dev` preview and a real send through `POST /internal/notifications` (the route and `notification_sends` are unchanged; `membership-management`'s consumer will exercise it).
 
 ## Stage 1: Email template
 
