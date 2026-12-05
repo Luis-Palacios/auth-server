@@ -354,3 +354,133 @@ describe('report.reminder weekly verse', () => {
 		assert.equal(await verseOf('2026-11-22', 'es'), await verseOf('2026-11-22', 'en'));
 	});
 });
+
+const careLogShared = {
+	actorName: 'Roberto Aguilar',
+	kind: 'visit',
+	occurredOn: '2026-12-04',
+	reason: 'elder',
+} as const;
+const careLogPath = '/care-log/42';
+
+describe('care-log.shared data', () => {
+	for (const kind of ['call', 'message', 'meeting', 'visit', 'heard', 'note'] as const) {
+		it(`accepts kind ${kind}`, () => {
+			const data = { ...careLogShared, kind };
+			assert.deepEqual(validate('care-log.shared', data, careLogPath)?.data, data);
+		});
+	}
+
+	it('trims actorName', () => {
+		assert.deepEqual(
+			validate('care-log.shared', { ...careLogShared, actorName: '  Roberto Aguilar  ' }, careLogPath)?.data,
+			careLogShared,
+		);
+	});
+
+	const invalid: Record<string, unknown> = {
+		'unknown kind': { ...careLogShared, kind: 'email' },
+		'missing kind': { ...careLogShared, kind: undefined },
+		'other reason': { ...careLogShared, reason: 'leader' },
+		'missing reason': { ...careLogShared, reason: undefined },
+		'occurredOn not ISO': { ...careLogShared, occurredOn: '12/04/2026' },
+		'occurredOn with time': { ...careLogShared, occurredOn: '2026-12-04T00:00:00Z' },
+		'missing occurredOn': { ...careLogShared, occurredOn: undefined },
+		'blank actorName': { ...careLogShared, actorName: '   ' },
+		'actorName over 200 chars': { ...careLogShared, actorName: 'A'.repeat(201) },
+		'missing actorName': { ...careLogShared, actorName: undefined },
+		'extra key (lock-screen rule: notes)': { ...careLogShared, notes: 'Private details' },
+		'extra key (lock-screen rule: people)': { ...careLogShared, people: ['Ana'] },
+		'not an object': 'shared',
+	};
+	for (const [name, data] of Object.entries(invalid)) {
+		it(`rejects ${name}`, () => {
+			assert.equal(validate('care-log.shared', data, careLogPath), null);
+		});
+	}
+});
+
+describe('care-log.shared path', () => {
+	it('accepts /care-log/{id}', () => {
+		assert.ok(validate('care-log.shared', careLogShared, '/care-log/1'));
+		assert.ok(validate('care-log.shared', careLogShared, '/care-log/9876543'));
+	});
+
+	const wrong = [
+		'/care-log/42/',
+		'/care-log/42?x=1',
+		'/care-log/42#x',
+		'/care-log/0',
+		'/care-log/042',
+		'/care-log/',
+		'/care-log/abc',
+		'/care-log/42/edit',
+		'/care-logs/42',
+		'care-log/42',
+		'//evil.example/care-log/42',
+		'https://evil.example/care-log/42',
+		'/care-log/42\n',
+		'/groups/reports/812',
+		'',
+	];
+	for (const path of wrong) {
+		it(`rejects ${JSON.stringify(path)}`, () => {
+			assert.equal(validate('care-log.shared', careLogShared, path), null);
+		});
+	}
+
+	it('stays off the report templates', () => {
+		assert.equal(validate('report.submitted', held, careLogPath), null);
+		assert.equal(validate('report.reminder', reminder, careLogPath), null);
+	});
+});
+
+describe('care-log.shared rendering', () => {
+	// 2026-12-04 is a Friday.
+	const kinds = [
+		['call', 'call', 'llamada'],
+		['message', 'messages', 'mensajes'],
+		['meeting', 'meeting', 'reunión'],
+		['visit', 'visit', 'visita'],
+		['heard', 'something heard', 'algo que supimos'],
+		['note', 'note', 'nota'],
+	] as const;
+
+	for (const [kind, enKind, esKind] of kinds) {
+		it(`${kind}, English`, async () => {
+			const { subject, text } = await renderText('care-log.shared', { ...careLogShared, kind }, careLogPath, 'en');
+			assert.equal(subject, 'Roberto Aguilar shared a care log entry with the elders');
+			assert.ok(
+				text.includes(
+					`Roberto Aguilar wants the elders to know about this ${enKind} from Fri, Dec 4. Open it to read it.`,
+				),
+			);
+			assert.match(text, /Open entry/);
+			assert.match(text, /You’re getting this because you’re an elder\. You can turn off these emails in My profile\./);
+			assert.ok(text.includes(url));
+		});
+
+		it(`${kind}, Spanish`, async () => {
+			const { subject, text } = await renderText('care-log.shared', { ...careLogShared, kind }, careLogPath, 'es');
+			assert.equal(subject, 'Roberto Aguilar compartió un registro de cuidado con los ancianos');
+			assert.ok(
+				text.includes(
+					`Roberto Aguilar quiere que los ancianos sepan de este registro (${esKind}) del vie 4 dic. Ábrelo para leerlo.`,
+				),
+			);
+			assert.match(text, /Abrir registro/);
+			assert.match(text, /Recibes este correo porque eres anciano\. Puedes desactivar estos correos en Mi perfil\./);
+			assert.ok(text.includes(url));
+		});
+	}
+
+	it('keeps the entry day whatever the server time zone', async () => {
+		const { text } = await renderText(
+			'care-log.shared',
+			{ ...careLogShared, occurredOn: '2026-01-01' },
+			careLogPath,
+			'en',
+		);
+		assert.ok(text.includes('from Thu, Jan 1.'));
+	});
+});

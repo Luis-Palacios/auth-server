@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { reportConversationPushCopy, reportReminderPushCopy, reportSubmittedPushCopy } from './push-copy.js';
-import type { ReportConversationData, ReportReminderData, ReportSubmittedData } from './templates.js';
+import {
+	careLogSharedPushCopy,
+	pushCopyFor,
+	reportConversationPushCopy,
+	reportReminderPushCopy,
+	reportSubmittedPushCopy,
+} from './push-copy.js';
+import type {
+	CareLogSharedData,
+	ReportConversationData,
+	ReportReminderData,
+	ReportSubmittedData,
+} from './templates.js';
 
 // 2026-10-08 is a Thursday, 2026-11-22 a Sunday.
 const conversation: ReportConversationData = {
@@ -136,4 +147,38 @@ describe('report.reminder push copy', () => {
 			body: 'Semana del 22 nov',
 		});
 	});
+});
+
+describe('care-log.shared push copy', () => {
+	// 2026-12-04 is a Friday.
+	const base = {
+		actorName: 'Roberto Aguilar',
+		occurredOn: '2026-12-04',
+		reason: 'elder',
+	} as const;
+
+	const kinds = [
+		['call', 'Call', 'Llamada'],
+		['message', 'Messages', 'Mensajes'],
+		['meeting', 'Meeting', 'Reunión'],
+		['visit', 'Visit', 'Visita'],
+		['heard', 'Someone told us', 'Nos contaron'],
+		['note', 'Note', 'Nota'],
+	] as const;
+
+	for (const [kind, enLabel, esLabel] of kinds) {
+		it(`${kind}, en and es`, () => {
+			const data: CareLogSharedData = { ...base, kind };
+			assert.deepEqual(careLogSharedPushCopy(data, 'en'), {
+				title: 'Roberto Aguilar shared with the elders',
+				body: `${enLabel} · Fri, Dec 4`,
+			});
+			assert.deepEqual(careLogSharedPushCopy(data, 'es'), {
+				title: 'Roberto Aguilar compartió con los ancianos',
+				body: `${esLabel} · vie 4 dic`,
+			});
+			assert.deepEqual(pushCopyFor('care-log.shared', data, 'en'), careLogSharedPushCopy(data, 'en'));
+			assert.deepEqual(pushCopyFor('care-log.shared', data, 'es'), careLogSharedPushCopy(data, 'es'));
+		});
+	}
 });

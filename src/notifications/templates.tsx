@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { z } from 'zod';
+import { CareLogSharedEmail, type CareLogSharedEmailProps, careLogSharedSubject } from '../emails/care-log-shared.js';
 import type { Locale } from '../emails/locale.js';
 import {
 	ReportConversationEmail,
@@ -83,10 +84,22 @@ const reportReminderData = z.strictObject({
 const reportReminderPath =
 	/^\/groups\/reports$|^\/groups\/reports\/new\?groupId=[1-9]\d*$|^\/groups\/reports\/[1-9]\d*\/edit$/;
 
+// `care-log.shared`: lock-screen rule (care-sharing spec rule 13) — only actor, kind, date, and reason.
+const careLogSharedData = z.strictObject({
+	actorName: z.string().trim().min(1).max(200),
+	kind: z.enum(['call', 'message', 'meeting', 'visit', 'heard', 'note']),
+	occurredOn: z.iso.date(),
+	reason: z.literal('elder'),
+});
+
+// A care log entry in staff-app, no query or fragment. Anchored.
+const careLogPath = /^\/care-log\/[1-9]\d*$/;
+
 // What each template's `data` parses to; the push copy (push-copy.ts) renders from these.
 export type ReportConversationData = z.infer<typeof reportConversationData>;
 export type ReportSubmittedData = z.infer<typeof reportSubmittedData>;
 export type ReportReminderData = z.infer<typeof reportReminderData>;
+export type CareLogSharedData = z.infer<typeof careLogSharedData>;
 
 export type RenderContext = { url: string; locale: Locale };
 export type RenderedEmail = { subject: string; react: ReactElement };
@@ -124,6 +137,10 @@ function reportReminderEmail(props: ReportReminderEmailProps): RenderedEmail {
 	return { subject: reportReminderSubject(props), react: <ReportReminderEmail {...props} /> };
 }
 
+function careLogSharedEmail(props: CareLogSharedEmailProps): RenderedEmail {
+	return { subject: careLogSharedSubject(props), react: <CareLogSharedEmail {...props} /> };
+}
+
 // One entry per template key. A new email type is a new entry here (plus its React template), never
 // a new route.
 export const notificationTemplates: Record<string, TemplateEntry> = {
@@ -146,6 +163,11 @@ export const notificationTemplates: Record<string, TemplateEntry> = {
 		data: reportReminderData,
 		path: reportReminderPath,
 		render: (data, context) => reportReminderEmail({ ...data, ...context }),
+	}),
+	'care-log.shared': defineTemplate({
+		data: careLogSharedData,
+		path: careLogPath,
+		render: (data, context) => careLogSharedEmail({ ...data, ...context }),
 	}),
 };
 

@@ -1,5 +1,12 @@
+import type { CareLogKind } from '../emails/care-log-shared.js';
 import type { Locale } from '../emails/locale.js';
-import type { ReportConversationData, ReportReminderData, ReportSubmittedData } from './templates.js';
+import { formatCalendarWith, formatRowDate } from '../emails/shared/meeting-date.js';
+import type {
+	CareLogSharedData,
+	ReportConversationData,
+	ReportReminderData,
+	ReportSubmittedData,
+} from './templates.js';
 
 // Title and body of a push, from a template's already validated `data` (notifications spec, *Copy
 // (en / es)*). The same strings as staff-app's notification list: the title is the entry's title and
@@ -7,24 +14,9 @@ import type { ReportConversationData, ReportReminderData, ReportSubmittedData } 
 // Pure: no I/O, no config.
 export type PushCopy = { title: string; body: string };
 
-// Dates must read exactly as in staff-app's list, so these copy its helpers (lib/format-date.ts):
-// a date-only value at UTC midnight, formatted in UTC so the calendar day never shifts.
-function formatCalendarWith(iso: string, locale: Locale, options: Intl.DateTimeFormatOptions): string {
-	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-	if (!match) return '';
-	const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-	return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(date);
-}
-
-// {date}: "Thu, Oct 8" / "jue 8 oct" (staff-app's formatCalendarRowDate; Spanish has no comma).
-function formatRowDate(iso: string, locale: Locale): string {
-	const text = formatCalendarWith(iso, locale, { weekday: 'short', month: 'short', day: 'numeric' });
-	return locale === 'es' ? text.replace(',', '') : text;
-}
-
 // {weekStart}: "Nov 22" / "22 nov" (staff-app's formatCalendarShortDate).
 function formatShortDate(iso: string, locale: Locale): string {
-	return formatCalendarWith(iso, locale, { month: 'short', day: 'numeric' });
+	return formatCalendarWith(iso, locale, { month: 'short', day: 'numeric' }) ?? '';
 }
 
 // The emails' section names (src/emails/report-conversation*.tsx), with the article Spanish needs.
@@ -119,6 +111,35 @@ export function reportReminderPushCopy(data: ReportReminderData, locale: Locale)
 	};
 }
 
+// Care log kinds (care-sharing spec rule 14), title-cased as in staff-app's notification list.
+const careLogKinds: Record<Locale, Record<CareLogKind, string>> = {
+	en: {
+		call: 'Call',
+		message: 'Messages',
+		meeting: 'Meeting',
+		visit: 'Visit',
+		heard: 'Someone told us',
+		note: 'Note',
+	},
+	es: {
+		call: 'Llamada',
+		message: 'Mensajes',
+		meeting: 'Reunión',
+		visit: 'Visita',
+		heard: 'Nos contaron',
+		note: 'Nota',
+	},
+};
+
+export function careLogSharedPushCopy(data: CareLogSharedData, locale: Locale): PushCopy {
+	const date = formatRowDate(data.occurredOn, locale);
+	return {
+		title:
+			locale === 'es' ? `${data.actorName} compartió con los ancianos` : `${data.actorName} shared with the elders`,
+		body: `${careLogKinds[locale][data.kind]} · ${date}`,
+	};
+}
+
 // The copy for a template key, from data the template already validated (templates.tsx), so the casts
 // only restate what that schema guaranteed. undefined for a template that has no push (none yet).
 export function pushCopyFor(template: string, data: unknown, locale: Locale): PushCopy | undefined {
@@ -131,6 +152,8 @@ export function pushCopyFor(template: string, data: unknown, locale: Locale): Pu
 			return reportSubmittedPushCopy(data as ReportSubmittedData, locale);
 		case 'report.reminder':
 			return reportReminderPushCopy(data as ReportReminderData, locale);
+		case 'care-log.shared':
+			return careLogSharedPushCopy(data as CareLogSharedData, locale);
 		default:
 			return undefined;
 	}
