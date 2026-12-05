@@ -12,10 +12,10 @@ function validate(template: string, data: unknown, path: string) {
 	return entry.validate(data, path);
 }
 
-async function renderText(template: string, data: unknown, path: string, locale: Locale) {
+async function renderText(template: string, data: unknown, path: string, locale: Locale, targetUrl = url) {
 	const validated = validate(template, data, path);
 	assert.ok(validated, 'data and path are valid');
-	const { subject, react } = validated.render({ url, locale });
+	const { subject, react } = validated.render({ url: targetUrl, locale });
 	return { subject, text: await render(react, { plainText: true }) };
 }
 
@@ -446,9 +446,17 @@ describe('care-log.shared rendering', () => {
 		['note', 'note', 'nota'],
 	] as const;
 
+	const careLogUrl = 'https://staff.example.com/care-log/42';
+
 	for (const [kind, enKind, esKind] of kinds) {
 		it(`${kind}, English`, async () => {
-			const { subject, text } = await renderText('care-log.shared', { ...careLogShared, kind }, careLogPath, 'en');
+			const { subject, text } = await renderText(
+				'care-log.shared',
+				{ ...careLogShared, kind },
+				careLogPath,
+				'en',
+				careLogUrl,
+			);
 			assert.equal(subject, 'Roberto Aguilar shared a care log entry with the elders');
 			assert.ok(
 				text.includes(
@@ -457,11 +465,17 @@ describe('care-log.shared rendering', () => {
 			);
 			assert.match(text, /Open entry/);
 			assert.match(text, /You’re getting this because you’re an elder\. You can turn off these emails in My profile\./);
-			assert.ok(text.includes(url));
+			assert.ok(text.includes(careLogUrl));
 		});
 
 		it(`${kind}, Spanish`, async () => {
-			const { subject, text } = await renderText('care-log.shared', { ...careLogShared, kind }, careLogPath, 'es');
+			const { subject, text } = await renderText(
+				'care-log.shared',
+				{ ...careLogShared, kind },
+				careLogPath,
+				'es',
+				careLogUrl,
+			);
 			assert.equal(subject, 'Roberto Aguilar compartió un registro de cuidado con los ancianos');
 			assert.ok(
 				text.includes(
@@ -470,16 +484,17 @@ describe('care-log.shared rendering', () => {
 			);
 			assert.match(text, /Abrir registro/);
 			assert.match(text, /Recibes este correo porque eres anciano\. Puedes desactivar estos correos en Mi perfil\./);
-			assert.ok(text.includes(url));
+			assert.ok(text.includes(careLogUrl));
 		});
 	}
 
-	it('keeps the entry day whatever the server time zone', async () => {
+	it('formats a year-boundary date as the UTC calendar day', async () => {
 		const { text } = await renderText(
 			'care-log.shared',
 			{ ...careLogShared, occurredOn: '2026-01-01' },
 			careLogPath,
 			'en',
+			careLogUrl,
 		);
 		assert.ok(text.includes('from Thu, Jan 1.'));
 	});

@@ -1,6 +1,11 @@
 import type { ReactElement } from 'react';
 import { z } from 'zod';
-import { CareLogSharedEmail, type CareLogSharedEmailProps, careLogSharedSubject } from '../emails/care-log-shared.js';
+import {
+	CARE_LOG_KINDS,
+	CareLogSharedEmail,
+	type CareLogSharedEmailProps,
+	careLogSharedSubject,
+} from '../emails/care-log-shared.js';
 import type { Locale } from '../emails/locale.js';
 import {
 	ReportConversationEmail,
@@ -87,7 +92,7 @@ const reportReminderPath =
 // `care-log.shared`: lock-screen rule (care-sharing spec rule 13) — only actor, kind, date, and reason.
 const careLogSharedData = z.strictObject({
 	actorName: z.string().trim().min(1).max(200),
-	kind: z.enum(['call', 'message', 'meeting', 'visit', 'heard', 'note']),
+	kind: z.enum(CARE_LOG_KINDS),
 	occurredOn: z.iso.date(),
 	reason: z.literal('elder'),
 });

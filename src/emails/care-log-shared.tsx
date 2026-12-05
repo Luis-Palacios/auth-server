@@ -4,7 +4,8 @@ import { formatRowDate } from './shared/meeting-date.js';
 import { type Segment, Segments, toText } from './shared/segments.js';
 import { colors as c } from './shared/theme.js';
 
-export type CareLogKind = 'call' | 'message' | 'meeting' | 'visit' | 'heard' | 'note';
+export const CARE_LOG_KINDS = ['call', 'message', 'meeting', 'visit', 'heard', 'note'] as const;
+export type CareLogKind = (typeof CARE_LOG_KINDS)[number];
 
 // What auth-server renders for the `care-log.shared` template. The zod schema in
 // `notifications/templates.tsx` validates `data` into these (plus `url` and `locale`, which

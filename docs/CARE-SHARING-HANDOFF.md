@@ -13,7 +13,7 @@ Branch **`feature/care-sharing`**. Each stage: `pnpm typecheck`, `pnpm exec biom
 | 0. Handoff | [x] | `2199075` |
 | 1. Email template `care-log-shared.tsx` (en/es) | [x] | `9f50990` |
 | 2. Registry entry `care-log.shared`, push copy, tests | [x] | `fcace38` |
-| 3. Docs | [x] | (this commit) |
+| 3. Docs | [x] | `00f1fd1` |
 
 ### Decisions and deviations
 
@@ -21,6 +21,7 @@ Branch **`feature/care-sharing`**. Each stage: `pnpm typecheck`, `pnpm exec biom
 - Stage 1: apostrophes are typographic (*You’re*, *you’re*), matching every other email template; the spec writes them straight.
 - Stage 1: moved `formatCalendarWith` and `formatRowDate` into `src/emails/shared/meeting-date.ts` so `care-log-shared.tsx` and `src/notifications/push-copy.ts` share the exact same UTC short-date helper without duplicating it.
 - Verification: `pnpm exec biome check .` fails on pre-existing tracked files outside `src/` (`.agents/` and `.claude/`); `pnpm exec biome check src` is clean.
+- PR #44 review fixes: shared `CARE_LOG_KINDS` tuple between `care-log-shared.tsx` and `templates.tsx`, made `formatRowDate` fall back to `isoDate` (matching `formatMeetingDate`), passed a `/care-log/42` URL in the care-log render tests, renamed the year-boundary date test accurately, and filled in Stage 3's commit hash (`00f1fd1`). Kept the "because you’re an elder" why line as specified by spec rule 14.
 - Not checked here: `pnpm email:dev` preview and a real send through `POST /internal/notifications` (the route and `notification_sends` are unchanged; `membership-management`'s consumer will exercise it).
 
 ## Stage 1: Email template

@@ -23,8 +23,10 @@ export function formatMeetingDate(isoDate: string, locale: Locale): string {
 }
 
 // "Thu, Oct 8" / "jue 8 oct" (staff-app's formatCalendarRowDate; Spanish has no comma).
+// Same fallback as formatMeetingDate: anything non-ISO is shown as given so a bad value never
+// leaves a blank gap mid-sentence (zod schemas reject it first).
 export function formatRowDate(isoDate: string, locale: Locale): string {
 	const formatted = formatCalendarWith(isoDate, locale, { weekday: 'short', month: 'short', day: 'numeric' });
-	if (!formatted) return '';
+	if (!formatted) return isoDate;
 	return locale === 'es' ? formatted.replace(',', '') : formatted;
 }
