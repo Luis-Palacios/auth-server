@@ -7,6 +7,27 @@ import { colors as c } from './shared/theme.js';
 export const CARE_LOG_KINDS = ['call', 'message', 'meeting', 'visit', 'heard', 'note'] as const;
 export type CareLogKind = (typeof CARE_LOG_KINDS)[number];
 
+// Title-case kind labels (care-sharing spec rule 14), as in staff-app's notification list. Used by the
+// push copy and the care conversation email; change them together with staff-app's.
+export const CARE_LOG_KIND_TITLES: Record<Locale, Record<CareLogKind, string>> = {
+	en: {
+		call: 'Call',
+		message: 'Messages',
+		meeting: 'Meeting',
+		visit: 'Visit',
+		heard: 'Someone told us',
+		note: 'Note',
+	},
+	es: {
+		call: 'Llamada',
+		message: 'Mensajes',
+		meeting: 'Reunión',
+		visit: 'Visita',
+		heard: 'Nos contaron',
+		note: 'Nota',
+	},
+};
+
 // What auth-server renders for the `care-log.shared` template. The zod schema in
 // `notifications/templates.tsx` validates `data` into these (plus `url` and `locale`, which
 // auth-server adds). Lock-screen rule (spec rule 13): only the sharer's name, the entry's kind,

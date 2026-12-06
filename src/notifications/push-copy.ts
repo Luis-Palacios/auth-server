@@ -1,4 +1,4 @@
-import type { CareLogKind } from '../emails/care-log-shared.js';
+import { CARE_LOG_KIND_TITLES } from '../emails/care-log-shared.js';
 import type { Locale } from '../emails/locale.js';
 import { formatCalendarWith, formatRowDate } from '../emails/shared/meeting-date.js';
 import type {
@@ -113,24 +113,7 @@ export function reportReminderPushCopy(data: ReportReminderData, locale: Locale)
 }
 
 // Care log kinds (care-sharing spec rule 14), title-cased as in staff-app's notification list.
-const careLogKinds: Record<Locale, Record<CareLogKind, string>> = {
-	en: {
-		call: 'Call',
-		message: 'Messages',
-		meeting: 'Meeting',
-		visit: 'Visit',
-		heard: 'Someone told us',
-		note: 'Note',
-	},
-	es: {
-		call: 'Llamada',
-		message: 'Mensajes',
-		meeting: 'Reunión',
-		visit: 'Visita',
-		heard: 'Nos contaron',
-		note: 'Nota',
-	},
-};
+const careLogKinds = CARE_LOG_KIND_TITLES;
 
 export function careLogSharedPushCopy(data: CareLogSharedData, locale: Locale): PushCopy {
 	const date = formatRowDate(data.occurredOn, locale);

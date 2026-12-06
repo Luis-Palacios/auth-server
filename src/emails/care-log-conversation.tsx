@@ -1,4 +1,4 @@
-import { CARE_LOG_KINDS, type CareLogKind } from './care-log-shared.js';
+import { CARE_LOG_KIND_TITLES, CARE_LOG_KINDS, type CareLogKind } from './care-log-shared.js';
 import type { Locale } from './locale.js';
 import { ActionButton, BodyText, EmailShell, FallbackLink, IgnoreNote } from './shared/layout.js';
 import { formatRowDate } from './shared/meeting-date.js';
@@ -29,8 +29,6 @@ export type CareLogConversationEmailProps = {
 type ConversationCopy = {
 	eyebrow: Record<CareLogConversationEmailProps['kind'], string>;
 	subject: Record<CareLogConversationEmailProps['kind'], (actor: string) => string>;
-	// Title-case labels, as in the push copy and staff-app's list.
-	kinds: Record<CareLogKind, string>;
 	body: string;
 	button: string;
 	why: Record<CareLogConversationEmailProps['reason'], string>;
@@ -43,14 +41,6 @@ const copy: Record<Locale, ConversationCopy> = {
 		subject: {
 			new: (actor) => `${actor} started a conversation on a care log entry`,
 			reply: (actor) => `${actor} replied on a care log entry`,
-		},
-		kinds: {
-			call: 'Call',
-			message: 'Messages',
-			meeting: 'Meeting',
-			visit: 'Visit',
-			heard: 'Someone told us',
-			note: 'Note',
 		},
 		body: 'Open the entry to read and reply.',
 		button: 'Open conversation',
@@ -65,14 +55,6 @@ const copy: Record<Locale, ConversationCopy> = {
 		subject: {
 			new: (actor) => `${actor} inició una conversación en un registro de cuidado`,
 			reply: (actor) => `${actor} respondió en un registro de cuidado`,
-		},
-		kinds: {
-			call: 'Llamada',
-			message: 'Mensajes',
-			meeting: 'Reunión',
-			visit: 'Visita',
-			heard: 'Nos contaron',
-			note: 'Nota',
 		},
 		body: 'Abre el registro para leer y responder.',
 		button: 'Abrir conversación',
@@ -91,7 +73,7 @@ export function careLogConversationSubject(props: CareLogConversationEmailProps)
 export function CareLogConversationEmail(props: CareLogConversationEmailProps) {
 	const { kind, entryKind, occurredOn, reason, url, locale } = props;
 	const t = copy[locale];
-	const secondary = `${t.kinds[entryKind]} · ${formatRowDate(occurredOn, locale)}`;
+	const secondary = `${CARE_LOG_KIND_TITLES[locale][entryKind]} · ${formatRowDate(occurredOn, locale)}`;
 	return (
 		<EmailShell
 			locale={locale}

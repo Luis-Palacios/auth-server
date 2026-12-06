@@ -1,8 +1,10 @@
-# Care sharing (auth-server): Part 2 section
+# Care sharing with the elders (auth-server)
+
+Part 2 (care log conversations) first, then Part 1 (share and seen, merged in PR #44).
 
 ## Part 2: care log conversations
 
-Part 2 adds templates `care-log-conversation.new` and `care-log-conversation.reply` (spec `../docs/specs/care-sharing.md`, rules 25-29, *Contracts -> auth-server -> Part 2*). Same route, envelope, idempotency and push channel as before; no migration. membership-management sends exactly this `data`: `actorName`, `kind`, `occurredOn`, `reason` (`onEntry | commented | elder`), `startedBy` (`elders | leaders`), path `/care-log/{id}`.
+Part 2 adds templates `care-log-conversation.new` and `care-log-conversation.reply` (spec `../docs/specs/care-sharing.md`, rules 13, 25 and 27, *Contracts → auth-server → Part 2*). Same route, envelope, idempotency and push channel as before; no migration. membership-management sends exactly this `data`: `actorName`, `kind`, `occurredOn`, `reason` (`onEntry | commented | elder`), `startedBy` (`elders | leaders`), path `/care-log/{id}`.
 
 Branch **`feature/care-sharing`** (new branch, same name; Part 1's was merged and deleted). Each stage: `pnpm typecheck`, `pnpm exec biome check src`, `pnpm test`, `pnpm build`.
 
@@ -12,7 +14,8 @@ Branch **`feature/care-sharing`** (new branch, same name; Part 1's was merged an
 | --- | --- | --- |
 | P2-0. Handoff | [x] | `02a1e05` |
 | P2-1. Email `care-log-conversation.tsx` (en/es), registry entries, push copy, tests | [x] | `b965f3e` |
-| P2-2. Docs (`CLAUDE.md` template list) | [x] | see `git log` (hash can't name its own commit) |
+| P2-2. Docs (`CLAUDE.md` template list) | [x] | `0ba97a7` |
+| P2-3. Review fixes (one kind-label table, handoff headings, tests) | [x] | *(this commit)* |
 
 ### Part 2 plan
 
@@ -24,12 +27,13 @@ Branch **`feature/care-sharing`** (new branch, same name; Part 1's was merged an
 - The spec gives no eyebrow or heading for the email shell. Eyebrow *New conversation* / *Nueva conversación* and *New reply* / *Nueva respuesta* (as `report-conversation`); heading = subject.
 - The spec's secondary line "{Kind} · {date}" is also shown in the email, in bold above the body (title-case kind labels, short date), since the body alone doesn't say which entry. Only kind and date, per rule 13.
 - The why lines are the spec's, with the leading "You’re getting this because" / "Recibes este correo" added as in Part 1; apostrophes typographic.
+- The title-case kind labels live once, in `CARE_LOG_KIND_TITLES` (`src/emails/care-log-shared.tsx`), used by the push copy and this email.
 - Template `data.kind` is the entry's kind; the email prop is `entryKind` because `kind` there is `new | reply`.
 - `pnpm exec biome check .` still fails on pre-existing files outside `src/` (as in Part 1); `biome check src` is clean.
 
 ---
 
-# Care sharing with the elders (auth-server)
+## Part 1: share and seen
 
 Handoff for the auth-server side of **care sharing with the elders** (Part 1): a new `care-log.shared` template on `POST /internal/notifications` (email en/es and push copy) and its entry link. Cross-repo rules and contracts: `../docs/specs/care-sharing.md` (Part 1, rules 13–14, *Contracts → auth-server*). The other two handoffs: `membership-management/docs/CARE-SHARING-API-HANDOFF.md` and `staff-app/docs/design/CARE-SHARING.md`. Reuses the existing `/internal/notifications` route, `notification_sends`, and Web Push fan-out without any DB migration or route changes.
 
