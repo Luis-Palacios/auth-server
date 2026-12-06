@@ -15,7 +15,8 @@ Branch **`feature/care-sharing`** (new branch, same name; Part 1's was merged an
 | P2-0. Handoff | [x] | `02a1e05` |
 | P2-1. Email `care-log-conversation.tsx` (en/es), registry entries, push copy, tests | [x] | `b965f3e` |
 | P2-2. Docs (`CLAUDE.md` template list) | [x] | `0ba97a7` |
-| P2-3. Review fixes (one kind-label table, handoff headings, tests) | [x] | *(this commit)* |
+| P2-3. Review fixes (one kind-label table, handoff headings, tests) | [x] | `4b26032` |
+| P2-4. PR #45 bot review: drop the unused `CARE_LOG_KINDS` re-export, use `<Strong>` | [x] | *(this commit)* |
 
 ### Part 2 plan
 

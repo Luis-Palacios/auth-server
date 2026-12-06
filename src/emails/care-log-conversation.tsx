@@ -1,11 +1,8 @@
-import { CARE_LOG_KIND_TITLES, CARE_LOG_KINDS, type CareLogKind } from './care-log-shared.js';
+import { CARE_LOG_KIND_TITLES, type CareLogKind } from './care-log-shared.js';
 import type { Locale } from './locale.js';
-import { ActionButton, BodyText, EmailShell, FallbackLink, IgnoreNote } from './shared/layout.js';
+import { ActionButton, BodyText, EmailShell, FallbackLink, IgnoreNote, Strong } from './shared/layout.js';
 import { formatRowDate } from './shared/meeting-date.js';
 import { toText } from './shared/segments.js';
-import { colors as c } from './shared/theme.js';
-
-export { CARE_LOG_KINDS };
 
 // What auth-server renders for the `care-log-conversation.new` and `.reply` templates. The zod
 // schema in `notifications/templates.tsx` validates `data` into these (plus `kind` from the template
@@ -82,7 +79,7 @@ export function CareLogConversationEmail(props: CareLogConversationEmailProps) {
 			heading={careLogConversationSubject(props)}
 		>
 			<BodyText spaceAfter={8}>
-				<strong style={{ color: c.navy900 }}>{secondary}</strong>
+				<Strong>{secondary}</Strong>
 			</BodyText>
 			<BodyText spaceAfter={28}>{t.body}</BodyText>
 			<ActionButton href={url}>{t.button}</ActionButton>
