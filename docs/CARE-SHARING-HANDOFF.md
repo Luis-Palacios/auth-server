@@ -10,9 +10,9 @@ Branch **`feature/care-sharing`** (new branch, same name; Part 1's was merged an
 
 | Stage | Status | Commit |
 | --- | --- | --- |
-| P2-0. Handoff | [x] | (this commit) |
-| P2-1. Email `care-log-conversation.tsx` (en/es), registry entries, push copy, tests | [ ] | |
-| P2-2. Docs (`CLAUDE.md` template list) | [ ] | |
+| P2-0. Handoff | [x] | `02a1e05` |
+| P2-1. Email `care-log-conversation.tsx` (en/es), registry entries, push copy, tests | [x] | `b965f3e` |
+| P2-2. Docs (`CLAUDE.md` template list) | [x] | see `git log` (hash can't name its own commit) |
 
 ### Part 2 plan
 
@@ -21,7 +21,11 @@ Branch **`feature/care-sharing`** (new branch, same name; Part 1's was merged an
 
 ### Part 2 decisions and deviations
 
-(none yet)
+- The spec gives no eyebrow or heading for the email shell. Eyebrow *New conversation* / *Nueva conversación* and *New reply* / *Nueva respuesta* (as `report-conversation`); heading = subject.
+- The spec's secondary line "{Kind} · {date}" is also shown in the email, in bold above the body (title-case kind labels, short date), since the body alone doesn't say which entry. Only kind and date, per rule 13.
+- The why lines are the spec's, with the leading "You’re getting this because" / "Recibes este correo" added as in Part 1; apostrophes typographic.
+- Template `data.kind` is the entry's kind; the email prop is `entryKind` because `kind` there is `new | reply`.
+- `pnpm exec biome check .` still fails on pre-existing files outside `src/` (as in Part 1); `biome check src` is clean.
 
 ---
 

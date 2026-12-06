@@ -174,7 +174,9 @@ have tests so far; anything that needs the DB or `config` is still checked by ha
     `held: false` forbids them) and `report.reminder` (links `/groups/reports`,
     `/groups/reports/new?groupId={id}` or `/groups/reports/{id}/edit`; `weekStart` must be the church
     Sunday, since it picks the week's verse; the caller sends `groups` sorted and picks the path
-    that matches the variant), and `care-log.shared` (links `/care-log/{id}`, no query).
+    that matches the variant), `care-log.shared` (links `/care-log/{id}`, no query), and `care-log-conversation.new` and
+    `.reply` (same link; `data`: `actorName`, `kind`, `occurredOn`, `reason` `onEntry|commented|elder`,
+    `startedBy`, which is validated but not used by the copy).
   - `GET /internal/users/with-permission?permission=resource:action&…`: ids of users holding all
     the given permissions (1–20, each must exist in `statement`, else 422 `invalid_permission`).
   - `POST /internal/users/permissions` `{ userIds }` (1–500): each user's `permissionsFor(role)`,
