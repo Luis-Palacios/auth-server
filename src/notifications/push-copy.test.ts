@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+	careLogConversationPushCopy,
 	careLogSharedPushCopy,
 	pushCopyFor,
 	reportConversationPushCopy,
@@ -8,6 +9,7 @@ import {
 	reportSubmittedPushCopy,
 } from './push-copy.js';
 import type {
+	CareLogConversationData,
 	CareLogSharedData,
 	ReportConversationData,
 	ReportReminderData,
@@ -181,4 +183,44 @@ describe('care-log.shared push copy', () => {
 			assert.deepEqual(pushCopyFor('care-log.shared', data, 'es'), careLogSharedPushCopy(data, 'es'));
 		});
 	}
+});
+
+describe('care-log-conversation push copy', () => {
+	const data: CareLogConversationData = {
+		actorName: 'Roberto Aguilar',
+		kind: 'heard',
+		occurredOn: '2026-12-04',
+		reason: 'commented',
+		startedBy: 'leaders',
+	};
+
+	it('new, en and es', () => {
+		assert.deepEqual(careLogConversationPushCopy('new', data, 'en'), {
+			title: 'Roberto Aguilar started a conversation on a care log entry',
+			body: 'Someone told us · Fri, Dec 4',
+		});
+		assert.deepEqual(careLogConversationPushCopy('new', data, 'es'), {
+			title: 'Roberto Aguilar inició una conversación en un registro de cuidado',
+			body: 'Nos contaron · vie 4 dic',
+		});
+		assert.deepEqual(
+			pushCopyFor('care-log-conversation.new', data, 'en'),
+			careLogConversationPushCopy('new', data, 'en'),
+		);
+	});
+
+	it('reply, en and es', () => {
+		assert.deepEqual(careLogConversationPushCopy('reply', data, 'en'), {
+			title: 'Roberto Aguilar replied on a care log entry',
+			body: 'Someone told us · Fri, Dec 4',
+		});
+		assert.deepEqual(careLogConversationPushCopy('reply', data, 'es'), {
+			title: 'Roberto Aguilar respondió en un registro de cuidado',
+			body: 'Nos contaron · vie 4 dic',
+		});
+		assert.deepEqual(
+			pushCopyFor('care-log-conversation.reply', data, 'es'),
+			careLogConversationPushCopy('reply', data, 'es'),
+		);
+	});
 });

@@ -1,6 +1,11 @@
 import type { ReactElement } from 'react';
 import { z } from 'zod';
 import {
+	CareLogConversationEmail,
+	type CareLogConversationEmailProps,
+	careLogConversationSubject,
+} from '../emails/care-log-conversation.js';
+import {
 	CARE_LOG_KINDS,
 	CareLogSharedEmail,
 	type CareLogSharedEmailProps,
@@ -97,6 +102,16 @@ const careLogSharedData = z.strictObject({
 	reason: z.literal('elder'),
 });
 
+// `care-log-conversation.new` and `.reply`: same lock-screen rule, no comment text or people's names.
+// `startedBy` is validated and carried; the copy doesn't use it.
+const careLogConversationData = z.strictObject({
+	actorName: z.string().trim().min(1).max(200),
+	kind: z.enum(CARE_LOG_KINDS),
+	occurredOn: z.iso.date(),
+	reason: z.enum(['onEntry', 'commented', 'elder']),
+	startedBy: z.enum(['elders', 'leaders']),
+});
+
 // A care log entry in staff-app, no query or fragment. Anchored.
 const careLogPath = /^\/care-log\/[1-9]\d*$/;
 
@@ -105,6 +120,7 @@ export type ReportConversationData = z.infer<typeof reportConversationData>;
 export type ReportSubmittedData = z.infer<typeof reportSubmittedData>;
 export type ReportReminderData = z.infer<typeof reportReminderData>;
 export type CareLogSharedData = z.infer<typeof careLogSharedData>;
+export type CareLogConversationData = z.infer<typeof careLogConversationData>;
 
 export type RenderContext = { url: string; locale: Locale };
 export type RenderedEmail = { subject: string; react: ReactElement };
@@ -146,6 +162,10 @@ function careLogSharedEmail(props: CareLogSharedEmailProps): RenderedEmail {
 	return { subject: careLogSharedSubject(props), react: <CareLogSharedEmail {...props} /> };
 }
 
+function careLogConversationEmail(props: CareLogConversationEmailProps): RenderedEmail {
+	return { subject: careLogConversationSubject(props), react: <CareLogConversationEmail {...props} /> };
+}
+
 // One entry per template key. A new email type is a new entry here (plus its React template), never
 // a new route.
 export const notificationTemplates: Record<string, TemplateEntry> = {
@@ -173,6 +193,22 @@ export const notificationTemplates: Record<string, TemplateEntry> = {
 		data: careLogSharedData,
 		path: careLogPath,
 		render: (data, context) => careLogSharedEmail({ ...data, ...context }),
+	}),
+	'care-log-conversation.new': defineTemplate({
+		data: careLogConversationData,
+		path: careLogPath,
+		render: (data, context) => {
+			const { kind: entryKind, ...rest } = data;
+			return careLogConversationEmail({ kind: 'new', entryKind, ...rest, ...context });
+		},
+	}),
+	'care-log-conversation.reply': defineTemplate({
+		data: careLogConversationData,
+		path: careLogPath,
+		render: (data, context) => {
+			const { kind: entryKind, ...rest } = data;
+			return careLogConversationEmail({ kind: 'reply', entryKind, ...rest, ...context });
+		},
 	}),
 };
 

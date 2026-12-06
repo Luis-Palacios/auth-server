@@ -499,3 +499,115 @@ describe('care-log.shared rendering', () => {
 		assert.ok(text.includes('from Thu, Jan 1.'));
 	});
 });
+
+const conversation = {
+	actorName: 'Roberto Aguilar',
+	kind: 'visit',
+	occurredOn: '2026-12-04',
+	reason: 'onEntry',
+	startedBy: 'elders',
+} as const;
+const conversationTemplates = ['care-log-conversation.new', 'care-log-conversation.reply'] as const;
+
+describe('care-log-conversation data and path', () => {
+	for (const template of conversationTemplates) {
+		it(`${template} accepts every kind, reason and startedBy`, () => {
+			for (const kind of ['call', 'message', 'meeting', 'visit', 'heard', 'note'] as const) {
+				assert.ok(validate(template, { ...conversation, kind }, careLogPath));
+			}
+			for (const reason of ['onEntry', 'commented', 'elder'] as const) {
+				assert.ok(validate(template, { ...conversation, reason }, careLogPath));
+			}
+			for (const startedBy of ['elders', 'leaders'] as const) {
+				assert.ok(validate(template, { ...conversation, startedBy }, careLogPath));
+			}
+		});
+
+		const wrong: Record<string, unknown> = {
+			'unknown kind': { ...conversation, kind: 'email' },
+			'other reason': { ...conversation, reason: 'leader' },
+			'missing reason': { ...conversation, reason: undefined },
+			'other startedBy': { ...conversation, startedBy: 'members' },
+			'missing startedBy': { ...conversation, startedBy: undefined },
+			'occurredOn with time': { ...conversation, occurredOn: '2026-12-04T00:00:00Z' },
+			'blank actorName': { ...conversation, actorName: '  ' },
+			'actorName over 200 chars': { ...conversation, actorName: 'A'.repeat(201) },
+			'extra key (comment text)': { ...conversation, comment: 'Private details' },
+		};
+		for (const [name, data] of Object.entries(wrong)) {
+			it(`${template} rejects ${name}`, () => {
+				assert.equal(validate(template, data, careLogPath), null);
+			});
+		}
+
+		for (const path of [
+			'/care-log/42/',
+			'/care-log/42?x=1',
+			'/care-log/0',
+			'/care-log/abc',
+			'/groups/reports/812',
+			'',
+		]) {
+			it(`${template} rejects path ${JSON.stringify(path)}`, () => {
+				assert.equal(validate(template, conversation, path), null);
+			});
+		}
+	}
+});
+
+describe('care-log-conversation rendering', () => {
+	const careLogUrl = 'https://staff.example.com/care-log/42';
+	const why = {
+		en: {
+			onEntry: 'You’re getting this because you’re on this entry. You can turn off these emails in My profile.',
+			commented: 'You’re getting this because you commented in it. You can turn off these emails in My profile.',
+			elder: 'You’re getting this because it was shared with the elders. You can turn off these emails in My profile.',
+		},
+		es: {
+			onEntry: 'Recibes este correo porque estás en este registro. Puedes desactivar estos correos en Mi perfil.',
+			commented: 'Recibes este correo porque comentaste en ella. Puedes desactivar estos correos en Mi perfil.',
+			elder: 'Recibes este correo porque se compartió con los ancianos. Puedes desactivar estos correos en Mi perfil.',
+		},
+	} as const;
+
+	for (const reason of ['onEntry', 'commented', 'elder'] as const) {
+		it(`new, English, ${reason}`, async () => {
+			const { subject, text } = await renderText(
+				'care-log-conversation.new',
+				{ ...conversation, reason },
+				careLogPath,
+				'en',
+				careLogUrl,
+			);
+			assert.equal(subject, 'Roberto Aguilar started a conversation on a care log entry');
+			assert.ok(text.includes('Visit · Fri, Dec 4'));
+			assert.ok(text.includes('Open the entry to read and reply.'));
+			assert.match(text, /Open conversation/);
+			assert.ok(text.includes(why.en[reason]));
+			assert.ok(text.includes(careLogUrl));
+		});
+
+		it(`reply, Spanish, ${reason}`, async () => {
+			const { subject, text } = await renderText(
+				'care-log-conversation.reply',
+				{ ...conversation, reason },
+				careLogPath,
+				'es',
+				careLogUrl,
+			);
+			assert.equal(subject, 'Roberto Aguilar respondió en un registro de cuidado');
+			assert.ok(text.includes('Visita · vie 4 dic'));
+			assert.ok(text.includes('Abre el registro para leer y responder.'));
+			assert.match(text, /Abrir conversación/);
+			assert.ok(text.includes(why.es[reason]));
+			assert.ok(text.includes(careLogUrl));
+		});
+	}
+
+	it('new, Spanish and reply, English subjects', async () => {
+		const es = await renderText('care-log-conversation.new', conversation, careLogPath, 'es', careLogUrl);
+		assert.equal(es.subject, 'Roberto Aguilar inició una conversación en un registro de cuidado');
+		const en = await renderText('care-log-conversation.reply', conversation, careLogPath, 'en', careLogUrl);
+		assert.equal(en.subject, 'Roberto Aguilar replied on a care log entry');
+	});
+});

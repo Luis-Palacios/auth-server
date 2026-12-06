@@ -2,6 +2,7 @@ import type { CareLogKind } from '../emails/care-log-shared.js';
 import type { Locale } from '../emails/locale.js';
 import { formatCalendarWith, formatRowDate } from '../emails/shared/meeting-date.js';
 import type {
+	CareLogConversationData,
 	CareLogSharedData,
 	ReportConversationData,
 	ReportReminderData,
@@ -140,6 +141,25 @@ export function careLogSharedPushCopy(data: CareLogSharedData, locale: Locale): 
 	};
 }
 
+// `care-log-conversation.new` and `.reply` (spec rule 27); `startedBy` isn't used by the copy.
+export function careLogConversationPushCopy(
+	kind: 'new' | 'reply',
+	data: CareLogConversationData,
+	locale: Locale,
+): PushCopy {
+	const date = formatRowDate(data.occurredOn, locale);
+	const actor = data.actorName;
+	const title =
+		kind === 'new'
+			? locale === 'es'
+				? `${actor} inició una conversación en un registro de cuidado`
+				: `${actor} started a conversation on a care log entry`
+			: locale === 'es'
+				? `${actor} respondió en un registro de cuidado`
+				: `${actor} replied on a care log entry`;
+	return { title, body: `${careLogKinds[locale][data.kind]} · ${date}` };
+}
+
 // The copy for a template key, from data the template already validated (templates.tsx), so the casts
 // only restate what that schema guaranteed. undefined for a template that has no push (none yet).
 export function pushCopyFor(template: string, data: unknown, locale: Locale): PushCopy | undefined {
@@ -154,6 +174,10 @@ export function pushCopyFor(template: string, data: unknown, locale: Locale): Pu
 			return reportReminderPushCopy(data as ReportReminderData, locale);
 		case 'care-log.shared':
 			return careLogSharedPushCopy(data as CareLogSharedData, locale);
+		case 'care-log-conversation.new':
+			return careLogConversationPushCopy('new', data as CareLogConversationData, locale);
+		case 'care-log-conversation.reply':
+			return careLogConversationPushCopy('reply', data as CareLogConversationData, locale);
 		default:
 			return undefined;
 	}
