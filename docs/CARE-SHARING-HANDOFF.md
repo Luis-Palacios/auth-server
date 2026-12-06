@@ -1,3 +1,30 @@
+# Care sharing (auth-server): Part 2 section
+
+## Part 2: care log conversations
+
+Part 2 adds templates `care-log-conversation.new` and `care-log-conversation.reply` (spec `../docs/specs/care-sharing.md`, rules 25-29, *Contracts -> auth-server -> Part 2*). Same route, envelope, idempotency and push channel as before; no migration. membership-management sends exactly this `data`: `actorName`, `kind`, `occurredOn`, `reason` (`onEntry | commented | elder`), `startedBy` (`elders | leaders`), path `/care-log/{id}`.
+
+Branch **`feature/care-sharing`** (new branch, same name; Part 1's was merged and deleted). Each stage: `pnpm typecheck`, `pnpm exec biome check src`, `pnpm test`, `pnpm build`.
+
+### Part 2 progress (handoff log)
+
+| Stage | Status | Commit |
+| --- | --- | --- |
+| P2-0. Handoff | [x] | (this commit) |
+| P2-1. Email `care-log-conversation.tsx` (en/es), registry entries, push copy, tests | [ ] | |
+| P2-2. Docs (`CLAUDE.md` template list) | [ ] | |
+
+### Part 2 plan
+
+- P2-1: `src/emails/care-log-conversation.tsx` (+ `.es.tsx` preview), props `kind: 'new' | 'reply'` plus data; copy per rule 27; `careLogConversationData` strict schema and two registry entries in `templates.tsx` (path shared with `care-log.shared`); `careLogConversationPushCopy` in `push-copy.ts` and `pushCopyFor` cases; tests. `startedBy` is validated but not used by the copy (rule 27 has one title per kind, unlike report conversations).
+- P2-2: `CLAUDE.md` *Internal API* template list.
+
+### Part 2 decisions and deviations
+
+(none yet)
+
+---
+
 # Care sharing with the elders (auth-server)
 
 Handoff for the auth-server side of **care sharing with the elders** (Part 1): a new `care-log.shared` template on `POST /internal/notifications` (email en/es and push copy) and its entry link. Cross-repo rules and contracts: `../docs/specs/care-sharing.md` (Part 1, rules 13–14, *Contracts → auth-server*). The other two handoffs: `membership-management/docs/CARE-SHARING-API-HANDOFF.md` and `staff-app/docs/design/CARE-SHARING.md`. Reuses the existing `/internal/notifications` route, `notification_sends`, and Web Push fan-out without any DB migration or route changes.
