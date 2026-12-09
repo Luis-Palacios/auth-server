@@ -51,7 +51,8 @@ node dist/scripts/set-role.js <email> <role>                                    
 Node 24 (`.nvmrc`) is the only runtime, in dev and in prod. Don't use Bun. `pnpm test` runs
 `src/**/*.test.ts(x)` with Node's built-in runner through tsx (`node:test`, `node:assert/strict`, no
 test framework dependency); test files are excluded from the build. Only the notification templates
-and the role permissions (`src/permissions/statements.test.ts`) have tests so far; anything that needs the DB or `config` is still checked by hand.
+and the role permissions (`src/permissions/statements.test.ts`) have tests so far; anything that
+needs the DB or `config` is still checked by hand.
 
 ## Architecture notes
 
