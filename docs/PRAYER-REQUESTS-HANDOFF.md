@@ -19,7 +19,7 @@ Branch: **`feature/prayer-requests`**. The stage must pass `pnpm typecheck`, `pn
 
 | Stage | Status | Commit |
 | --- | --- | --- |
-| 1. `prayerRequest: all, view, create, update` | pending | |
+| 1. `prayerRequest: all, view, create, update` | ✅ | 196432d |
 
 ### Decisions and deviations
 
@@ -28,6 +28,10 @@ Branch: **`feature/prayer-requests`**. The stage must pass `pnpm typecheck`, `pn
   this stage adds `src/permissions/statements.test.ts`, covering `prayerRequest` for all six roles
   plus a missing role, `null` and `"toString"`. `CLAUDE.md` said only the notification templates have
   tests; it now says the permissions have one too.
+
+- Checks: `pnpm typecheck` clean, `pnpm test` 286 pass / 0 fail, `pnpm build` clean, `pnpm exec
+  biome check src docs` clean. No servers started, no live session or token checked. The stage's
+  hash is ticked in a follow-up docs commit, since a commit can't contain its own hash.
 
 ## Stage 1: `prayerRequest`
 
