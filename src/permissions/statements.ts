@@ -9,7 +9,7 @@ import { adminAc, defaultStatements } from 'better-auth/plugins/admin/access';
 // record, without it only to the caller's own groups and their active members (for guests: the guests
 // in the guest groups they lead). The scope itself is enforced by membership-management.
 // smallGroupReports follows the smallGroups scope. There is no `guests: delete` on purpose.
-// `careLog: all` and `care: all` lift a scope too, their own (see their comments).
+// `careLog: all`, `care: all` and `prayerRequest: all` lift a scope too, their own (see their comments).
 const appStatement = {
 	// `setStatus` marks a member inactive or reactivates them, and is also what lets a caller see the
 	// reason, note and status history (inactive-members spec, rules 4 and 5).
@@ -39,6 +39,13 @@ const appStatement = {
 	// in membership-management. `update` is adding updates and taking a care nobody owns; owner-only
 	// actions are checked by ownership on top (rule 40).
 	care: ['all', 'view', 'create', 'update'],
+	// A prayer request is something the church is praying for, with a status, dated updates and, once
+	// answered, the answer (prayer-requests spec, rules 1-28). `all` sees and changes every request
+	// whatever its visibility (`Elders only` ones included). `view` is the Prayer page and the requests
+	// a caller may open (rule 19), `create` is adding one, and `update` is changing one, with who may
+	// change which request checked on top in membership-management (rule 20). Requests made from a
+	// submitted report need nothing extra: whoever may submit the report creates them (rule 5).
+	prayerRequest: ['all', 'view', 'create', 'update'],
 } as const;
 
 // Kept out of `appStatement` on purpose: elder spreads that, and this must stay admin-only. Holding
@@ -88,6 +95,7 @@ export const smallGroupLeader = accessControl.newRole({
 	smallGroupReports: ['view', 'create', 'update', 'delete'],
 	careLog: ['view', 'create'],
 	care: ['view', 'create', 'update'],
+	prayerRequest: ['view', 'create', 'update'],
 });
 
 // Same as smallGroupLeader for now. A separate role so it can grow on its own.
@@ -99,6 +107,7 @@ export const deacon = accessControl.newRole({
 	smallGroupReports: ['view', 'create', 'update', 'delete'],
 	careLog: ['view', 'create'],
 	care: ['view', 'create', 'update'],
+	prayerRequest: ['view', 'create', 'update'],
 });
 
 // Every role the admin plugin accepts (src/lib/auth.ts) and the only valid values for user.role.
