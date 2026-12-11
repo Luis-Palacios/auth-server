@@ -2,6 +2,17 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { isKnownPermission, permissionsFor, rolesWithAll } from './statements.js';
 
+describe('removed membershipApplications permissions', () => {
+	it('is not granted to any role and is no longer a known permission', () => {
+		for (const role of ['admin', 'elder', 'smallGroupLeader', 'deacon', 'user', 'pending']) {
+			assert.equal(permissionsFor(role).membershipApplications, undefined, role);
+		}
+		for (const action of ['view', 'approve', 'reject']) {
+			assert.equal(isKnownPermission(`membershipApplications:${action}`), false, action);
+		}
+	});
+});
+
 describe('prayerRequest permissions', () => {
 	it('gives admin and elder all four actions', () => {
 		for (const role of ['admin', 'elder']) {
