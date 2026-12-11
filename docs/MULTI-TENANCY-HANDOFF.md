@@ -27,7 +27,7 @@ API and session shape, recorded below).
 | 2. `statements.ts`: `permissionsFor(roles, products)`, `invitation` and `member`, platform roles; the two internal users routes per church | [x] | `d03c550` |
 | 3. Organization plugin, platform admin role, session / JWT builders, switching, `lastChurchId` | [x] | `3fd1528` |
 | 4. Invitations replace `better-invite`; guard per church; people-listing gates; invite email | [x] | `07aca3d` |
-| 5. Internal routes and email / push church context; member-link notifier with `churchId` | [ ] | |
+| 5. Internal routes and email / push church context; member-link notifier with `churchId` | [x] | `cf0683a` |
 | 6. Data migration script | [ ] | |
 | 7. Platform CLI scripts (`pnpm cli ...`) and CLAUDE.md | [ ] | |
 
