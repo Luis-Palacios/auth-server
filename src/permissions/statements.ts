@@ -5,6 +5,11 @@ import { adminAc, defaultStatements } from 'better-auth/plugins/admin/access';
 // never check role names: they read the computed permissions from the session (`permissions`) or
 // the JWT (`perms`), both built by permissionsFor() below.
 //
+// Multi-tenancy: these are roles *in a church* (better-auth organization `member.role`, a comma-separated
+// list; a person's permissions are the union). `user.role` is a different thing, the platform role
+// (`platformRoles` below). A church also has `products`, and permissions of resources whose product the
+// church doesn't have are dropped (rule 18).
+//
 // `all` (members, smallGroups, guests) lifts the caller's scope: with it the other actions apply to every
 // record, without it only to the caller's own groups and their active members (for guests: the guests
 // in the guest groups they lead). The scope itself is enforced by membership-management.
@@ -21,8 +26,7 @@ const appStatement = {
 	// have it so they can reactivate a returning guest while adding them to their group (rule 6). There's
 	// no `setStatus` here on purpose: unlike members, the two sides go to different roles.
 	guests: ['all', 'view', 'search', 'create', 'update', 'deactivate', 'reactivate'],
-	invites: ['create', 'cancel'],
-	// Edit the caller's own linked member (name, phone, address, birth date, sex). Every role but `pending`.
+	// Edit the caller's own linked member (name, phone, address, birth date, sex). Every church role.
 	ownProfile: ['update'],
 	// A care log entry records a call, messages, a meeting, a visit, something someone told us, or a note
 	// about members or guests (care spec, rules 1-13). `all` lifts the scope: every entry, `Elders only`
@@ -47,38 +51,59 @@ const appStatement = {
 	prayerRequest: ['all', 'view', 'create', 'update'],
 } as const;
 
+// Managing a church's people with better-auth's organization plugin (multi-tenancy rules 13-16): the
+// plugin checks `invitation: create | cancel` on its invite endpoints and `member: update | delete` on
+// the ones that change or remove a member. Admin and elder have both. (The plugin's own `member: create`,
+// `organization` and `team` are not here: churches are created by the platform scripts only.)
+const peopleStatement = {
+	invitation: ['create', 'cancel'],
+	member: ['update', 'delete'],
+} as const;
+
 // Kept out of `appStatement` on purpose: elder spreads that, and this must stay admin-only. Holding
-// it means "is an admin account": only such a caller can change the role of, assign a role to, or
-// ban another one (user-admin-actions spec, rule 5; enforced by src/lib/admin-guard.ts).
+// it means "is an admin account": only such a caller can give, change or take away the admin role in
+// a church, or remove a church admin (user-admin-actions spec, rule 5, now per church: multi-tenancy
+// rule 14; enforced by src/lib/admin-guard.ts).
 const adminAccountsStatement = {
 	adminAccounts: ['manage'],
 } as const;
 
 const statement = {
-	...defaultStatements, // better-auth's own `user` / `session`, used by the admin plugin
+	...defaultStatements, // better-auth's own `user` / `session`, used by the admin plugin (platform role)
 	...appStatement,
+	...peopleStatement,
 	...adminAccountsStatement,
 } as const;
 
 export const accessControl = createAccessControl(statement);
 
-// No statements: this role grants nothing. It's the admin plugin's `defaultRole` (see
-// src/lib/auth.ts), so a freshly signed-up account can authenticate but can't do anything until an
-// admin or elder assigns a real role.
-export const pending = accessControl.newRole({});
+// Which product each church resource belongs to (rule 18). Every resource is `members` today; the Guests
+// product will add its own resources, and roles, with no change to this shape. A resource missing here
+// belongs to no product and is never granted (fail closed). `user` and `session` are the platform
+// role's (admin plugin), never part of a church's permissions.
+export const productOf: Readonly<Record<string, string>> = {
+	members: 'members',
+	smallGroups: 'members',
+	smallGroupReports: 'members',
+	guests: 'members',
+	ownProfile: 'members',
+	careLog: 'members',
+	care: 'members',
+	prayerRequest: 'members',
+	invitation: 'members',
+	member: 'members',
+	adminAccounts: 'members',
+};
 
 export const admin = accessControl.newRole({
 	...appStatement,
+	...peopleStatement,
 	...adminAccountsStatement,
-	// better-auth's own built-in admin role. It deliberately leaves out `impersonate-admins`, so admins
-	// can manage other admins' accounts (ban/set-role/set-password/etc.) without impersonating them.
-	...adminAc.statements,
 });
 
 export const elder = accessControl.newRole({
 	...appStatement,
-	// `get` is needed by /admin/get-user (staff-app's /users/[id]).
-	user: ['create', 'list', 'get', 'ban', 'set-role'],
+	...peopleStatement,
 });
 
 // Signed in; can edit only their own member profile. The baseline for regular members later.
@@ -109,32 +134,77 @@ export const deacon = accessControl.newRole({
 	prayerRequest: ['view', 'create', 'update'],
 });
 
-// Every role the admin plugin accepts (src/lib/auth.ts) and the only valid values for user.role.
-// Kept here, not in auth.ts, so scripts can validate a role without importing auth.ts (and with it
-// config.ts and every app secret) - see src/scripts/set-role.ts.
-export const roles = {
+// Every role a person can hold in a church, and the only valid values for `member.role` (src/lib/auth.ts
+// gives them to the organization plugin). Kept here, not in auth.ts, so scripts can validate a role
+// without importing auth.ts (and with it config.ts and every app secret). `pending` is gone: a user
+// with no church is the "no church yet" state (rule 6).
+export const churchRoles = {
 	admin,
-	user,
+	elder,
 	smallGroupLeader,
 	deacon,
-	pending,
-	elder,
+	user,
+};
+
+// `user.role`, the platform role (admin plugin; rule 6): everyone is `user`, the people running
+// ekklesiaio are `platformAdmin`. It grants no church data, only the admin plugin's own actions (ban,
+// impersonate, ...), so it has no entry in `churchRoles` and the other way round.
+export const platformRoles = {
+	user: accessControl.newRole({}),
+	// better-auth's built-in admin role. It deliberately leaves out `impersonate-admins`.
+	platformAdmin: accessControl.newRole({ ...adminAc.statements }),
 };
 
 export type Permissions = Record<string, string[]>;
 
-// A role's statements as declared, `{ resource: actions[] }`. Shipped as `permissions` in the session
-// and `perms` in the JWT, so both always agree. Unknown or missing role -> `{}` (fail closed).
-// Returns a copy, so callers can't mutate a role's statements.
-export function permissionsFor(role: string | null | undefined): Permissions {
-	// Not `role in roles`: `in` walks the prototype chain, so "toString" would pass.
-	if (!role || !Object.hasOwn(roles, role)) return {};
-	const statements: Record<string, readonly string[] | undefined> = roles[role as keyof typeof roles].statements;
+// `member.role` / `user.role` can hold a comma-separated list. Empty parts are dropped.
+export function parseRoles(value: unknown): string[] {
+	const parts = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+	return parts.map((part) => String(part).trim()).filter((part) => part !== '');
+}
+
+export function isChurchRole(name: string): boolean {
+	// Not `name in churchRoles`: `in` walks the prototype chain, so "toString" would pass.
+	return Object.hasOwn(churchRoles, name);
+}
+
+// The union of the statements of every church role in `roles`, for a church that has `products`, as
+// `{ resource: actions[] }`. Shipped as `permissions` in the session and `perms` in the JWT, so both always
+// agree. Unknown roles grant nothing (fail closed), and so does a resource whose product the church
+// doesn't have (rule 18). Actions keep the order they are declared in (first role first). Returns copies.
+export function permissionsFor(roles: readonly string[], products: readonly string[]): Permissions {
 	const permissions: Permissions = {};
-	for (const [resource, actions] of Object.entries(statements)) {
-		if (actions) permissions[resource] = [...actions];
+	for (const name of roles) {
+		if (!isChurchRole(name)) continue;
+		const statements: Record<string, readonly string[] | undefined> =
+			churchRoles[name as keyof typeof churchRoles].statements;
+		for (const [resource, actions] of Object.entries(statements)) {
+			const product = Object.hasOwn(productOf, resource) ? productOf[resource] : undefined;
+			if (!actions || product === undefined || !products.includes(product)) continue;
+			const granted = permissions[resource] ?? [];
+			permissions[resource] = granted;
+			for (const action of actions) {
+				if (!granted.includes(action)) granted.push(action);
+			}
+		}
 	}
 	return permissions;
+}
+
+// True when `permissions` holds every `resource:action` in `names`.
+export function holdsAll(permissions: Permissions, names: readonly string[]): boolean {
+	return names.every((name) => {
+		const parsed = parsePermission(name);
+		return (
+			parsed !== null && Object.hasOwn(permissions, parsed[0]) && (permissions[parsed[0]]?.includes(parsed[1]) ?? false)
+		);
+	});
+}
+
+// An admin account is anyone whose roles carry `adminAccounts: manage` (rule 14). Compares
+// permissions, not role names, so a new role with it needs no change to the guard.
+export function isAdminAccount(roles: readonly string[]): boolean {
+	return holdsAll(permissionsFor(roles, Object.values(productOf)), ['adminAccounts:manage']);
 }
 
 // `resource:action`, the way the internal routes name a permission (e.g. "smallGroups:all").
@@ -151,16 +221,4 @@ export function isKnownPermission(name: string): boolean {
 	if (!parsed || !Object.hasOwn(statement, parsed[0])) return false;
 	const actions: readonly string[] = statement[parsed[0] as keyof typeof statement];
 	return actions.includes(parsed[1]);
-}
-
-// Every role whose permissions include all the listed `resource:action`s. Built on permissionsFor, so
-// it can never disagree with what the session and the JWT say a role can do.
-export function rolesWithAll(names: readonly string[]): string[] {
-	return Object.keys(roles).filter((role) => {
-		const permissions = permissionsFor(role);
-		return names.every((name) => {
-			const parsed = parsePermission(name);
-			return parsed !== null && (permissions[parsed[0]]?.includes(parsed[1]) ?? false);
-		});
-	});
 }

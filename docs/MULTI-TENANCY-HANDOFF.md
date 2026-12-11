@@ -23,8 +23,8 @@ API and session shape, recorded below).
 
 | Stage | Status | Commit |
 | --- | --- | --- |
-| 1. Tables: `ministry`, `organization`, `member`, `invitation`, `session.active_organization_id`, `user.last_church_id` | [ ] | |
-| 2. `statements.ts`: `permissionsFor(roles, products)`, `invitation` and `member`, platform roles | [ ] | |
+| 1. Tables: `ministry`, `organization`, `member`, `invitation`, `session.active_organization_id`, `user.last_church_id` | [x] | `5d75479` |
+| 2. `statements.ts`: `permissionsFor(roles, products)`, `invitation` and `member`, platform roles; the two internal users routes per church | [ ] | |
 | 3. Organization plugin, platform admin role, session / JWT builders, switching, `lastChurchId` | [ ] | |
 | 4. Invitations replace `better-invite`; guard per church; people-listing gates; invite email | [ ] | |
 | 5. Internal routes and email / push church context; member-link notifier with `churchId` | [ ] | |

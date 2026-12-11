@@ -1,5 +1,5 @@
 import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx } from 'better-auth/api';
-import { permissionsFor } from '../permissions/statements.js';
+import { isAdminAccount, parseRoles } from '../permissions/statements.js';
 
 // user-admin-actions spec, rules 5-7. better-auth's admin plugin only checks `user: set-role` and
 // `user: ban`, so on its own an elder could promote someone to admin, ban an admin, or change their
@@ -14,8 +14,7 @@ const GUARDED_PATHS = new Set([
 
 // A user's `role` can be a comma-separated list; it is an admin account if any of them is.
 function isAdminAccountRole(role: unknown): boolean {
-	const names = Array.isArray(role) ? role : typeof role === 'string' ? role.split(',') : [];
-	return names.some((name) => permissionsFor(String(name).trim()).adminAccounts?.includes('manage') ?? false);
+	return isAdminAccount(parseRoles(role));
 }
 
 export const adminGuard = createAuthMiddleware(async (ctx) => {

@@ -1,18 +1,17 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-email';
-import type { roles } from '../permissions/statements.js';
+import type { churchRoles } from '../permissions/statements.js';
 import type { Locale } from './locale.js';
 import { ActionButton, BodyText, EmailShell, FallbackLink, IgnoreNote, Strong } from './shared/layout.js';
 import { colors as c } from './shared/theme.js';
 
-// Same labels as the staff app's "Roles" messages. Typed against `roles` so adding a role there
+// Same labels as the staff app's "Roles" messages. Typed against `churchRoles` so adding a role there
 // fails the typecheck here until it has a label.
-const roleLabels: Record<keyof typeof roles, Record<Locale, string>> = {
+const roleLabels: Record<keyof typeof churchRoles, Record<Locale, string>> = {
 	admin: { en: 'Admin', es: 'Administrador' },
 	user: { en: 'User', es: 'Usuario' },
 	smallGroupLeader: { en: 'Small Group Leader', es: 'Líder de grupo pequeño' },
 	deacon: { en: 'Deacon', es: 'Diácono' },
-	pending: { en: 'Pending', es: 'Pendiente' },
 	elder: { en: 'Elder', es: 'Anciano' },
 };
 

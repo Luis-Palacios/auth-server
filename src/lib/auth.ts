@@ -9,7 +9,7 @@ import { db } from '../data/database.js';
 import * as schema from '../data/schemas/auth-schema.js';
 import { pushSubscriptions } from '../data/schemas/push.js';
 import { getLocale, locales } from '../emails/locale.js';
-import { accessControl, permissionsFor, roles } from '../permissions/statements.js';
+import { accessControl, parseRoles, permissionsFor, platformRoles } from '../permissions/statements.js';
 import { adminGuard } from './admin-guard.js';
 import { config } from './config.js';
 import { sendInviteUserEmail, sendResetPasswordEmail, sendVerifyEmail } from './emails.js';
@@ -145,10 +145,10 @@ const baseConfig = {
 	plugins: [
 		adminPlugin({
 			ac: accessControl,
-			roles,
-			// freshly signed-up account should have no access at all
-			// until an admin or elder assigns a real role.
-			defaultRole: 'pending',
+			roles: platformRoles,
+			// user.role is the platform role (multi-tenancy rule 6). Church roles live on `member`.
+			defaultRole: 'user',
+			adminRoles: ['platformAdmin'],
 		}),
 		invite({
 			// Gates /invite/create and /invite/cancel on the `invites` statement (statements.ts), so only
@@ -158,8 +158,11 @@ const baseConfig = {
 			// so the object form let any signed-in user (even `pending`) create an invite with any role.
 			// Cancel is also limited to the invite's creator by better-invite itself. Accepting an invite
 			// (canAcceptInvite) is left at its default: anyone can accept the invite addressed to them.
-			canCreateInvite: ({ inviterUser }) => permissionsFor(inviterUser.role).invites?.includes('create') ?? false,
-			canCancelInvite: ({ inviterUser }) => permissionsFor(inviterUser.role).invites?.includes('cancel') ?? false,
+			// Interim (stage 2): better-invite goes in stage 4; church roles are not on `user.role` any more.
+			canCreateInvite: ({ inviterUser }) =>
+				permissionsFor(parseRoles(inviterUser.role), ['members']).invitation?.includes('create') ?? false,
+			canCancelInvite: ({ inviterUser }) =>
+				permissionsFor(parseRoles(inviterUser.role), ['members']).invitation?.includes('cancel') ?? false,
 			// How long the invite link itself stays valid before someone clicks it at all.
 			invitationTokenExpiresIn: 60 * 60 * 24 * 7, // 7 days
 			// How long the browser keeps the invite token (in a signed cookie) between clicking the
@@ -237,7 +240,11 @@ const baseConfig = {
 				// `permissions` - see statements.ts) go in the payload, not the full user row, which is
 				// definePayload's default when unset (it leaked name/email/ban status/etc.). APIs check
 				// `perms`, never `role`. `sub` (user id) is set by better-auth itself.
-				definePayload: ({ user }) => ({ role: user.role, perms: permissionsFor(user.role) }),
+				// Interim (stage 2): replaced by the church-aware payload in stage 3.
+				definePayload: ({ user }) => ({
+					role: user.role,
+					perms: permissionsFor(parseRoles(user.role), ['members']),
+				}),
 			},
 		}),
 		openAPI(),
@@ -252,7 +259,10 @@ const authConfig = {
 		// `session`. It replaces the getSession endpoint, so in-process auth.api.getSession callers get
 		// this shape too and still read `.user`. Computed from user.role on every read (cookieCache is
 		// off), so a role change shows on the next request. `baseConfig` is passed only for typing.
-		customSession(async ({ user, session }) => ({ user, session, permissions: permissionsFor(user.role) }), baseConfig),
+		customSession(
+			async ({ user, session }) => ({ user, session, permissions: permissionsFor(parseRoles(user.role), ['members']) }),
+			baseConfig,
+		),
 	],
 } satisfies BetterAuthOptions;
 

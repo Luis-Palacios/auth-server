@@ -20,7 +20,7 @@ export const invitesRoute = new Hono().get('/', async (c) => {
 	// view all invites" always matches "who can create one" with no separate statement to drift.
 	const { success } = await auth.api.userHasPermission({
 		headers: c.req.raw.headers,
-		body: { permissions: { invites: ['create'] } },
+		body: { permissions: { invitation: ['create'] } },
 	});
 	if (!success) {
 		return c.json({ error: 'Forbidden' }, 403);

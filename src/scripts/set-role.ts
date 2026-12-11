@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Client } from 'pg';
 import { z } from 'zod';
 import { user } from '../data/schemas/auth-schema.js';
-import { roles } from '../permissions/statements.js';
+import { platformRoles as roles } from '../permissions/statements.js';
 
 // One-off admin process: `node dist/scripts/set-role.js <email> <role>`, run as an ECS task from the
 // app's own task definition (role changes are DML, so the app's DB user is enough). Used to promote
