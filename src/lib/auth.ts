@@ -1,17 +1,17 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2';
-import { type BetterAuthOptions, type BetterAuthPlugin, betterAuth } from 'better-auth';
+import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import { createAuthMiddleware } from 'better-auth/api';
 import { customSession, jwt, openAPI } from 'better-auth/plugins';
 import { admin as adminPlugin } from 'better-auth/plugins/admin';
 import { organization } from 'better-auth/plugins/organization';
-import { invite } from 'better-invite';
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
+import { findChurch } from '../data/churches.js';
 import { db } from '../data/database.js';
 import * as schema from '../data/schemas/auth-schema.js';
 import { pushSubscriptions } from '../data/schemas/push.js';
 import { getLocale, locales } from '../emails/locale.js';
-import { accessControl, churchRoles, parseRoles, permissionsFor, platformRoles } from '../permissions/statements.js';
+import { accessControl, churchRoles, platformRoles } from '../permissions/statements.js';
 import { runAdminGuard } from './admin-guard.js';
 import { churchForNewSession, rememberLastChurch, resolveChurchContext } from './church-context.js';
 import { buildChurchSessionFields, buildJwtClaims } from './church-session.js';
@@ -215,6 +215,35 @@ const baseConfig = {
 			invitationExpiresIn: 60 * 60 * 24 * 7, // 7 days, as better-invite's link was
 			cancelPendingInvitationsOnReInvite: true,
 			requireEmailVerificationOnInvitation: true,
+			sendInvitationEmail: async ({ id, email, role, organization: church, inviter }, request) => {
+				// The link goes to a staff-app page (app/(auth)/accept-invite/): sign up with this email
+				// pre-filled and verify it, or sign in, then `organization.acceptInvitation({ invitationId })`
+				// through the same-origin /api/auth/* proxy (rule 16). It carries no `church` parameter: the
+				// invitee isn't in that church yet, and accepting makes it their current one.
+				const url = `${config.staffAppUrl}/accept-invite?invitation=${encodeURIComponent(id)}&email=${encodeURIComponent(email)}`;
+				// Names come from the invitation's own church and its ministry (rule 21), not from code.
+				const info = await findChurch(church.id);
+				void sendInviteUserEmail({
+					to: email,
+					inviterName: inviter.user.name,
+					inviterEmail: inviter.user.email,
+					role,
+					url,
+					churchName: church.name,
+					ministryName: info?.ministry.name,
+					locale: getLocale(request),
+				});
+			},
+			organizationHooks: {
+				// Tells membership-management so it can link the new person to the member with that email in
+				// that church (member-user-linking spec, D1, now per church: rule 16). Runs only on accept, never
+				// on cancel or reject. The notifier never throws and isn't awaited, so a slow or down
+				// membership-management can't delay or fail the accept. The invitation's own address is the one
+				// to match: the user's email is the same one, compared without case when accepting.
+				afterAcceptInvitation: async ({ invitation, user: invitee, organization: church }) => {
+					void notifyInviteAccepted({ userId: invitee.id, email: invitation.email, churchId: church.id });
+				},
+			},
 			schema: {
 				organization: {
 					additionalFields: {
@@ -225,86 +254,6 @@ const baseConfig = {
 				},
 			},
 		}),
-		invite({
-			// Gates /invite/create and /invite/cancel on the `invites` statement (statements.ts), so only
-			// admin and elder can create or cancel an invite. Functions, not the `{ statement, permissions }`
-			// object form: better-invite 0.5.7's checkPermissions calls userHasPermission with
-			// `returnHeaders: true` and returns the `{ headers, response }` wrapper, which is always truthy,
-			// so the object form let any signed-in user (even `pending`) create an invite with any role.
-			// Cancel is also limited to the invite's creator by better-invite itself. Accepting an invite
-			// (canAcceptInvite) is left at its default: anyone can accept the invite addressed to them.
-			// Interim (stage 2): better-invite goes in stage 4; church roles are not on `user.role` any more.
-			canCreateInvite: ({ inviterUser }) =>
-				permissionsFor(parseRoles(inviterUser.role), ['members']).invitation?.includes('create') ?? false,
-			canCancelInvite: ({ inviterUser }) =>
-				permissionsFor(parseRoles(inviterUser.role), ['members']).invitation?.includes('cancel') ?? false,
-			// How long the invite link itself stays valid before someone clicks it at all.
-			invitationTokenExpiresIn: 60 * 60 * 24 * 7, // 7 days
-			// How long the browser keeps the invite token (in a signed cookie) between clicking the
-			// invite link and finishing sign-up. better-invite's own default here is 10 minutes,
-			// which assumes a single-step sign-up - ours is two emails (invite, then this app's own
-			// verification email from emailVerification.sendVerificationEmail above), so the real
-			// window a real invitee needs is much longer than "filling out one form."
-			inviteCookieMaxAge: 60 * 60 * 24, // 24 hours
-			// Tells membership-management so it can link the new user to the member with that email
-			// (member-user-linking spec, D1). Runs for both accept paths (new account after sign-up or
-			// verify-email, and an already signed-in user via /invite/activate), and only on accept, never
-			// on cancel or reject. The notifier never throws and isn't awaited, so a slow or down
-			// membership-management can't delay or fail the accept. Private invites are only consumed by
-			// a user whose email is in the invite, so `invitedUser.email` equals the invited address there;
-			// a public invite has no email, so fall back to the user's own, which is verified by now
-			// (`requireEmailVerification` means no session exists before that).
-			inviteHooks: {
-				afterAcceptInvite: async ({ invitation, invitedUser }) => {
-					void notifyInviteAccepted({ userId: invitedUser.id, email: invitation.email ?? invitedUser.email });
-				},
-			},
-			sendUserInvitation: async ({ email, role, token }, request) => {
-				// Deliberately ignoring the plugin-built `url` here (points at auth-server's own
-				// GET /invite/:token, which sets a cookie scoped to auth-server's origin - a confirmed
-				// bug there drops the callbackURL query param, and even without that bug, that cookie
-				// would never survive a redirect to staff-app's separate origin in production). Instead,
-				// point straight at a small staff-app page that activates the invite itself via the
-				// plugin's *other* endpoint (POST /invite/activate, JSON in/out, no redirect logic to
-				// get wrong) through the existing same-origin /api/auth/* proxy - see
-				// app/(auth)/accept-invite/ in staff-app.
-				const acceptUrl = `${config.staffAppUrl}/accept-invite?token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
-
-				// better-invite's own callback payload has no inviter info at all (verified in its
-				// source: the `name` field here is the *invitee's* existing name, if any, never the
-				// inviter's) - but `request` is the actual incoming POST /invite/create request, which
-				// still carries the inviter's session cookie (that endpoint is session-gated), so the
-				// inviter can be resolved the same way src/routes/custom-auth/invites.ts already does.
-				const inviterSession = request ? await auth.api.getSession({ headers: request.headers }) : null;
-				const inviterName = inviterSession?.user.name;
-				const inviterEmail = inviterSession?.user.email ?? '';
-
-				// TODO: Hardcoded for now until we add a way to handle multiple tenants/Ministries
-				const churchName = 'Petra Managua';
-				const ministryName = 'Ministerio Cristiano Petra';
-
-				const locale = getLocale(request);
-
-				void sendInviteUserEmail({
-					to: email,
-					inviterName,
-					inviterEmail,
-					role,
-					url: acceptUrl,
-					churchName: churchName,
-					ministryName: ministryName,
-					locale,
-				});
-			},
-			// Widened to the generic plugin type: better-invite's own published .d.mts imports
-			// InviteType/InviteTypeWithId from an internal module it never re-exports from its public
-			// entry point, so TypeScript refuses (TS2883) to let that type flow into `auth`'s inferred
-			// type anywhere below - not fixable from this side without patching better-invite's types.
-			// Costs nothing here: auth-server never calls this plugin's endpoints in-process (only
-			// staff-app's browser does, via authClient.invite.* through the proxy), so only
-			// getSession/userHasPermission (from core/admin, both properly exported) need to survive
-			// on `auth.api` - see src/routes/custom-auth/invites.ts.
-		}) as BetterAuthPlugin,
 		jwt({
 			disableSettingJwtHeader: true,
 			jwks: {

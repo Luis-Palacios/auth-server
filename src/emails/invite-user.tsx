@@ -15,8 +15,14 @@ const roleLabels: Record<keyof typeof churchRoles, Record<Locale, string>> = {
 	elder: { en: 'Elder', es: 'Anciano' },
 };
 
+// `role` can be a comma-separated list (an invitation carries one or more roles).
 function roleLabel(role: string, locale: Locale): string {
-	return (roleLabels as Record<string, Record<Locale, string> | undefined>)[role]?.[locale] ?? role;
+	return role
+		.split(',')
+		.map((part) => part.trim())
+		.filter((part) => part !== '')
+		.map((part) => (roleLabels as Record<string, Record<Locale, string> | undefined>)[part]?.[locale] ?? part)
+		.join(', ');
 }
 
 type InviteCopy = {

@@ -17,7 +17,15 @@ export function abortPendingNotifications(): void {
 	shutdownController.abort();
 }
 
-export async function notifyInviteAccepted({ userId, email }: { userId: string; email: string }): Promise<void> {
+export async function notifyInviteAccepted({
+	userId,
+	email,
+	churchId,
+}: {
+	userId: string;
+	email: string;
+	churchId: string;
+}): Promise<void> {
 	if (!enabled) {
 		console.debug('Member-link notification skipped (not configured).');
 		return;
@@ -27,7 +35,9 @@ export async function notifyInviteAccepted({ userId, email }: { userId: string; 
 		const response = await fetch(`${config.membershipApiUrl}/internal/member-links/accepted-invite`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json', 'X-Internal-Token': config.internalApiToken as string },
-			body: JSON.stringify({ userId, email }),
+			// `churchId` is required by membership-management (multi-tenancy): the email is matched among that
+			// church's members only.
+			body: JSON.stringify({ userId, email, churchId }),
 			signal: AbortSignal.any([AbortSignal.timeout(config.membershipApiTimeoutMs), shutdownController.signal]),
 		});
 		if (!response.ok) {
