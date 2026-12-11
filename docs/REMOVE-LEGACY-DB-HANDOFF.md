@@ -22,12 +22,14 @@ routes, then auth-server stops granting the permission).
 
 | Stage | Status | Commit |
 | --- | --- | --- |
-| 1. Remove `membershipApplications` | [ ] | |
+| 1. Remove `membershipApplications` | ✅ | f2d3340 |
 
 ### Decisions and deviations
 
 - `docs/ROLES-PERMISSIONS-HANDOFF.md` still shows `membershipApplications` in its snippet; left as
   history.
+- Checks: `pnpm typecheck` clean, `pnpm test` 287 pass / 0 fail, `pnpm build` clean, `pnpm exec
+  biome check src docs` clean. The hash is ticked in a follow-up docs commit.
 - `dist/` is not tracked in git, so nothing to do there.
 
 ## Stage 1: remove `membershipApplications`
