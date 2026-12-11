@@ -264,10 +264,11 @@ const baseConfig = {
 				jwksPath: '/.well-known/jwks.json',
 			},
 			jwt: {
-				// Only `role` and the role's computed permissions (`perms`, same shape as the session's
-				// `permissions` - see statements.ts) go in the payload, not the full user row, which is
-				// definePayload's default when unset (it leaked name/email/ban status/etc.). APIs check
-				// `perms`, never `role`. `sub` (user id) is set by better-auth itself.
+				// Only `{ church, roles, perms }` for the session's current church (`perms` has the same shape
+				// as the session's `permissions` - see statements.ts) go in the payload, not the full user row,
+				// which is definePayload's default when unset (it leaked name/email/ban status/etc.). With no
+				// church: no `church` claim and `perms: {}`. APIs check `perms`, never `roles`. `sub` (user id)
+				// is set by better-auth itself.
 				definePayload: async ({ user, session }) => {
 					const { active } = await resolveChurchContext({
 						userId: user.id,
@@ -287,10 +288,11 @@ const authConfig = {
 	...baseConfig,
 	plugins: [
 		...baseConfig.plugins,
-		// Adds the role's computed permissions to GET /api/auth/get-session, next to `user` and
-		// `session`. It replaces the getSession endpoint, so in-process auth.api.getSession callers get
-		// this shape too and still read `.user`. Computed from user.role on every read (cookieCache is
-		// off), so a role change shows on the next request. `baseConfig` is passed only for typing.
+		// Adds `platformRole`, `church`, `churches`, `roles` and `permissions` to GET /api/auth/get-session,
+		// next to `user` and `session`. It replaces the getSession endpoint, so in-process
+		// auth.api.getSession callers get this shape too and still read `.user`. Computed from the user's
+		// church memberships on every read (cookieCache is off), so a role change shows on the next request.
+		// `baseConfig` is passed only for typing.
 		customSession(async ({ user, session }) => {
 			const { memberships, active } = await resolveChurchContext({
 				userId: user.id,

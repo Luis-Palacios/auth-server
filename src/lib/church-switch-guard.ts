@@ -16,7 +16,8 @@ export async function checkChurchSwitch(ctx: GuardContext): Promise<void> {
 	if (!session) return;
 
 	const body = (ctx.body ?? {}) as { organizationId?: unknown; organizationSlug?: unknown };
-	let churchId = typeof body.organizationId === 'string' ? body.organizationId : undefined;
+	let churchId =
+		typeof body.organizationId === 'string' && body.organizationId !== '' ? body.organizationId : undefined;
 	if (churchId === undefined && typeof body.organizationSlug === 'string') {
 		const [row] = await db
 			.select({ id: organization.id })

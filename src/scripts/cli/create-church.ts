@@ -29,10 +29,12 @@ export async function run(args: string[]): Promise<number> {
 	const name = required(flags.name, 'name');
 	const slug = required(flags.slug, 'slug');
 	const timezone = required(flags.timezone, 'timezone');
-	const reminderDay = flags['reminder-day'] === undefined ? DEFAULT_REMINDER_DAY : Number(flags['reminder-day']);
-	if (!Number.isInteger(reminderDay) || reminderDay < 0 || reminderDay > 6) {
+	// A regex, not Number(): Number('') is 0, which would quietly mean Sunday.
+	const rawReminderDay = flags['reminder-day']?.trim();
+	if (rawReminderDay !== undefined && !/^[0-6]$/.test(rawReminderDay)) {
 		throw new UsageError('--reminder-day must be a whole number from 0 to 6.');
 	}
+	const reminderDay = rawReminderDay === undefined ? DEFAULT_REMINDER_DAY : Number(rawReminderDay);
 	const reminderTime = flags['reminder-time'] ?? DEFAULT_REMINDER_TIME;
 	if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(reminderTime)) throw new UsageError('--reminder-time must look like 08:00.');
 	try {

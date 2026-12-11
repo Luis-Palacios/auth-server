@@ -13,16 +13,21 @@ export const emailFrom = `Ekklesiaio <${config.resendFromEmail}>`;
 // Renders the template to HTML plus a plain-text alternative and sends it. Never rejects: auth
 // flows call these without awaiting (a mail problem must not fail sign-up or password reset), so
 // failures are logged here instead. The recipient is left out of the log on purpose.
-async function send(args: { to: string; subject: string; react: ReactElement }): Promise<void> {
+// Never rejects (the auth flows fire and forget); resolves to whether Resend accepted the email, for
+// callers that must report it (invite-church-admin).
+async function send(args: { to: string; subject: string; react: ReactElement }): Promise<boolean> {
 	const { to, subject, react } = args;
 	try {
 		const [html, text] = await Promise.all([render(react), render(react, { plainText: true })]);
 		const { error } = await resend.emails.send({ from: emailFrom, to, subject, html, text });
 		if (error) {
 			console.error(`Failed to send "${subject}" email`, error);
+			return false;
 		}
+		return true;
 	} catch (error) {
 		console.error(`Failed to send "${subject}" email`, error);
+		return false;
 	}
 }
 

@@ -119,6 +119,11 @@ From the workspace review (spec-reviewer), made on this branch:
 - Stale `better-invite` comments in `config.ts` and `.env.example` rewritten.
 - Push link with a `notificationId`: left to staff-app's service worker (see *For the other repos*), no
   change to the push payload.
+- From the bot review on PR #48: `invite-church-admin` reads the church and ministry names on `withDb`'s
+  client (the app pool kept the task alive) and exits 1 when Resend refuses the email (`send()` in
+  `emails.tsx` now resolves to whether it was accepted; still never rejects); `set-active` with
+  `organizationId: ""` is `400 CHURCH_REQUIRED`; `--reminder-day ""` is a usage error, not Sunday; the
+  `definePayload` and `customSession` comments describe the church claims.
 - Not changed: a `church` over 200 characters answers `church_required`, not `unknown_church` (harmless).
   An email retried with the same idempotency key across the deploy gets 409 `idempotency_conflict`, because
   the stored hash now covers `?church=` (48-hour window, rare).

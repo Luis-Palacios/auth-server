@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, or } from 'drizzle-orm';
-import { invitation, member, organization, user } from '../../data/schemas/auth-schema.js';
+import { invitation, member, ministry, organization, user } from '../../data/schemas/auth-schema.js';
 import { EXIT, parseFlags, required, UsageError, withDb } from './common.js';
 
 export const usage = 'invite-church-admin --church <id or slug> --email <email>';
@@ -20,12 +20,13 @@ export async function run(args: string[]): Promise<number> {
 	// After the arguments are checked: these pull in config.ts, which needs every secret.
 	const { config } = await import('../../lib/config.js');
 	const { sendInviteUserEmail } = await import('../../lib/emails.js');
-	const { findChurch } = await import('../../data/churches.js');
 
+	// Everything on withDb's one Client, which it closes: data/database.ts's pool would keep the task alive.
 	const outcome = await withDb(async (db) => {
 		const [church] = await db
-			.select({ id: organization.id })
+			.select({ id: organization.id, name: organization.name, ministryName: ministry.name })
 			.from(organization)
+			.innerJoin(ministry, eq(organization.ministryId, ministry.id))
 			.where(or(eq(organization.id, churchRef), eq(organization.slug, churchRef)))
 			.limit(1);
 		if (!church) return { kind: 'no-church' } as const;
@@ -68,6 +69,8 @@ export async function run(args: string[]): Promise<number> {
 			kind: 'created',
 			id,
 			churchId: church.id,
+			churchName: church.name,
+			ministryName: church.ministryName,
 			inviterName: inviter.name,
 			inviterEmail: inviter.email,
 		} as const;
@@ -84,17 +87,22 @@ export async function run(args: string[]): Promise<number> {
 			console.error(`${email} already holds a role in that church. Nothing was changed.`);
 			return EXIT.failed;
 		case 'created': {
-			const church = await findChurch(outcome.churchId);
 			const url = `${config.staffAppUrl}/accept-invite?invitation=${encodeURIComponent(outcome.id)}&email=${encodeURIComponent(email)}`;
-			await sendInviteUserEmail({
+			const sent = await sendInviteUserEmail({
 				to: email,
 				inviterName: outcome.inviterName,
 				inviterEmail: outcome.inviterEmail,
 				role: 'admin',
 				url,
-				churchName: church?.name,
-				ministryName: church?.ministry.name,
+				churchName: outcome.churchName,
+				ministryName: outcome.ministryName,
 			});
+			if (!sent) {
+				console.error(
+					`Invitation to admin created for ${email} in church ${outcome.churchId} (${outcome.id}), but the email was not sent. Run this again to send a new one.`,
+				);
+				return EXIT.failed;
+			}
 			console.log(
 				`Invitation to admin created for ${email} in church ${outcome.churchId} (${outcome.id}) and the email was sent.`,
 			);
