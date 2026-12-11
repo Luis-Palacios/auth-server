@@ -138,12 +138,14 @@ try {
 				const done = await tx
 					.update(user)
 					.set({ role: 'platformAdmin' })
-					.where(eq(user.email, email))
+					// Verified addresses only, as set-platform-admin requires.
+					.where(and(eq(user.email, email), eq(user.emailVerified, true)))
 					.returning({ id: user.id });
 				(done.length > 0 ? promoted : missing).push(email);
 			}
 			// A mistyped address must not leave the migration half done: nothing is written.
-			if (missing.length > 0) throw new Error(`No user with email ${missing.join(', ')}. Nothing was changed.`);
+			if (missing.length > 0)
+				throw new Error(`No user with verified email ${missing.join(', ')}. Nothing was changed.`);
 
 			const open = await tx
 				.select({ email: invite.email, emails: invite.emails, role: invite.role, expiresAt: invite.expiresAt })

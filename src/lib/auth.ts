@@ -64,6 +64,8 @@ const sessionChurchHooks = {
 			context: { request?: Request | undefined } | null,
 		) => {
 			await fillLocaleIfEmpty(session, context);
+			// A platform admin switching church while impersonating must not move the user's own last church.
+			if (session.impersonatedBy) return;
 			await rememberLastChurch(
 				session.userId,
 				typeof session.activeOrganizationId === 'string' ? session.activeOrganizationId : null,
@@ -76,6 +78,8 @@ const sessionChurchHooks = {
 			context: { request?: Request | undefined } | null,
 		) => {
 			await fillLocaleIfEmpty(session, context);
+			// A platform admin switching church while impersonating must not move the user's own last church.
+			if (session.impersonatedBy) return;
 			await rememberLastChurch(
 				session.userId,
 				typeof session.activeOrganizationId === 'string' ? session.activeOrganizationId : null,

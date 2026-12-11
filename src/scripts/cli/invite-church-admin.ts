@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, or } from 'drizzle-orm';
 import { invitation, member, organization, user } from '../../data/schemas/auth-schema.js';
-import { EXIT, parseFlags, required, withDb } from './common.js';
+import { EXIT, parseFlags, required, UsageError, withDb } from './common.js';
 
 export const usage = 'invite-church-admin --church <id or slug> --email <email>';
 
@@ -15,7 +15,7 @@ export async function run(args: string[]): Promise<number> {
 	const churchRef = required(flags.church, 'church');
 	// better-auth lowercases emails at sign-up, so match on the same form.
 	const email = required(flags.email, 'email').toLowerCase();
-	if (!email.includes('@')) throw new Error('--email must be an email address.');
+	if (!email.includes('@')) throw new UsageError('--email must be an email address.');
 
 	// After the arguments are checked: these pull in config.ts, which needs every secret.
 	const { config } = await import('../../lib/config.js');
@@ -45,21 +45,24 @@ export async function run(args: string[]): Promise<number> {
 		if (already) return { kind: 'already-member' } as const;
 
 		// One open invitation per address and church: an older one is cancelled, as cancelPendingInvitationsOnReInvite does.
-		await db
-			.update(invitation)
-			.set({ status: 'canceled' })
-			.where(
-				and(eq(invitation.organizationId, church.id), eq(invitation.email, email), eq(invitation.status, 'pending')),
-			);
+		// One transaction, so a failed insert never leaves the person with their old invitation cancelled and no new one.
 		const id = randomUUID();
-		await db.insert(invitation).values({
-			id,
-			organizationId: church.id,
-			email,
-			role: 'admin',
-			status: 'pending',
-			expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // as the plugin's invitationExpiresIn
-			inviterId: inviter.id,
+		await db.transaction(async (tx) => {
+			await tx
+				.update(invitation)
+				.set({ status: 'canceled' })
+				.where(
+					and(eq(invitation.organizationId, church.id), eq(invitation.email, email), eq(invitation.status, 'pending')),
+				);
+			await tx.insert(invitation).values({
+				id,
+				organizationId: church.id,
+				email,
+				role: 'admin',
+				status: 'pending',
+				expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // as the plugin's invitationExpiresIn
+				inviterId: inviter.id,
+			});
 		});
 		return {
 			kind: 'created',

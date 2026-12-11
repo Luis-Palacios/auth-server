@@ -59,10 +59,8 @@ const envSchema = z
 					'CORS_ORIGINS must be a comma-separated list of bare origins, e.g. https://app.example.org (no path or trailing slash)',
 			}),
 		// The single canonical origin staff-app is served from - distinct from the origin lists above
-		// since this needs to be *one* unambiguous value: better-invite's
-		// defaultRedirectToSignUp/defaultRedirectToSignIn (see auth.ts) build absolute URLs from it,
-		// because an invitee's first click lands cold on auth-server itself, straight from their
-		// email client, with no staff-app page loaded yet to supply a relative-path fallback.
+		// since this needs to be *one* unambiguous value: every link in an email (invitations,
+		// verification, password reset, notifications) and push is an absolute URL built from it.
 		STAFF_APP_URL: z.url('STAFF_APP_URL must be a valid URL (see .env.example)'),
 		DATABASE_URL: z.string().min(1, 'DATABASE_URL must be set (see .env.example)'),
 		DB_POOL_MAX: z.coerce.number().int().positive().default(10),

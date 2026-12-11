@@ -55,8 +55,10 @@ API and session shape, recorded below).
   `GET /get-session` costs one extra query (memberships). JWT: `{ sub, church, roles, perms }`; with no
   church: `{ sub, roles: [], perms: {} }`, no `church` claim.
 - **Rule 10 / `last_church_id`** is kept by `databaseHooks.session.create/update.after` instead of an
-  after-hook on set-active, so it also follows accepting an invitation and the self-heal. New sessions pick
-  their church in `session.create.before` (`churchForNewSession`).
+  after-hook on set-active, so it also follows accepting an invitation. The self-heal writes the session
+  row directly, so it doesn't move `last_church_id` (harmless: the next pick lands on the same church).
+  Impersonated sessions never move it. New sessions pick their church in `session.create.before`
+  (`churchForNewSession`).
 - **set-active guard.** Before better-auth acts: `organizationId: null`, no id, or a church you don't belong to
   are refused (`400 CHURCH_REQUIRED`, `403 YOU_ARE_NOT_A_MEMBER_OF_THIS_CHURCH`), because the plugin otherwise
   clears the session's church first and answers 403 afterwards.
@@ -106,6 +108,20 @@ API and session shape, recorded below).
   `20261211022924_multi_tenancy_tables` was applied to the scratch copy only, not to the dev DB.
 - **Pre-existing:** `pnpm exec biome check .` already fails on `.agents/` and `.claude/` files (not touched
   here); `src/`, `drizzle/` and `docs/` are clean.
+
+### Review fixes
+
+From the workspace review (spec-reviewer), made on this branch:
+- `invite-church-admin` cancels the old invitation and inserts the new one in one transaction; a bad
+  `--email` is a usage error (exit 2).
+- `last_church_id` is not moved by impersonated sessions.
+- `--platform-admin` on the data migration promotes verified addresses only, as `set-platform-admin` does.
+- Stale `better-invite` comments in `config.ts` and `.env.example` rewritten.
+- Push link with a `notificationId`: left to staff-app's service worker (see *For the other repos*), no
+  change to the push payload.
+- Not changed: a `church` over 200 characters answers `church_required`, not `unknown_church` (harmless).
+  An email retried with the same idempotency key across the deploy gets 409 `idempotency_conflict`, because
+  the stored hash now covers `?church=` (48-hour window, rare).
 
 ## Stage 1: Tables
 
@@ -183,6 +199,9 @@ One-off, run once in the deploy (never against a real DB from this branch).
 - Old `/api/custom-auth/invites` and `authClient.invite.*` are gone; the open invitations are
   `organization.listInvitations` (admin/elder only).
 - `?church=<id>` on every email/push link; the `ekk_church` cookie and `siteConfig` churches go away.
+- Push: `path` carries `?church=<id>`, but with a `notificationId` the service worker opens
+  `/notifications/open/{id}`, which has none. The service worker must copy the `church` parameter from `path`
+  onto that URL (rule 12; in-app entries are per church, so without it another church's entry is a 404).
 - Tokens: the JWT has `church` / `roles` / `perms` and no `role`; the switch changes it on the next
   `/api/auth/token` call.
 
