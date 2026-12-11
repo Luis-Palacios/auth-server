@@ -5,9 +5,10 @@ import { ministry, organization } from '../../data/schemas/auth-schema.js';
 import { EXIT, parseFlags, required, UsageError, withDb } from './common.js';
 
 export const usage =
-	'create-church --ministry <id> --name <name> --slug <slug> --timezone <IANA zone> [--reminder-day <0-6>] [--reminder-time <HH:MM>] [--guest-groups]';
+	'create-church --ministry <id> --name <name> --slug <slug> --timezone <IANA zone> [--reminder-day <1-7, ISO: 1 Monday ... 7 Sunday>] [--reminder-time <HH:MM>] [--guest-groups]';
 
 // Today's Petra Managua values (membership-management's REPORT_REMINDER_DAY / _TIME and GUEST_GROUPS_ENABLED).
+// The day is an ISO weekday, as membership-management stores it: 1 Monday ... 7 Sunday, so 6 is Saturday.
 const DEFAULT_REMINDER_DAY = 6;
 const DEFAULT_REMINDER_TIME = '08:00';
 
@@ -29,10 +30,10 @@ export async function run(args: string[]): Promise<number> {
 	const name = required(flags.name, 'name');
 	const slug = required(flags.slug, 'slug');
 	const timezone = required(flags.timezone, 'timezone');
-	// A regex, not Number(): Number('') is 0, which would quietly mean Sunday.
+	// A regex, not Number(): Number('') is 0, which would quietly pass a range check.
 	const rawReminderDay = flags['reminder-day']?.trim();
-	if (rawReminderDay !== undefined && !/^[0-6]$/.test(rawReminderDay)) {
-		throw new UsageError('--reminder-day must be a whole number from 0 to 6.');
+	if (rawReminderDay !== undefined && !/^[1-7]$/.test(rawReminderDay)) {
+		throw new UsageError('--reminder-day must be an ISO weekday from 1 (Monday) to 7 (Sunday).');
 	}
 	const reminderDay = rawReminderDay === undefined ? DEFAULT_REMINDER_DAY : Number(rawReminderDay);
 	const reminderTime = flags['reminder-time'] ?? DEFAULT_REMINDER_TIME;

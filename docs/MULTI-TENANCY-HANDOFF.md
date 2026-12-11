@@ -122,8 +122,11 @@ From the workspace review (spec-reviewer), made on this branch:
 - From the bot review on PR #48: `invite-church-admin` reads the church and ministry names on `withDb`'s
   client (the app pool kept the task alive) and exits 1 when Resend refuses the email (`send()` in
   `emails.tsx` now resolves to whether it was accepted; still never rejects); `set-active` with
-  `organizationId: ""` is `400 CHURCH_REQUIRED`; `--reminder-day ""` is a usage error, not Sunday; the
+  `organizationId: ""` is `400 CHURCH_REQUIRED`; `--reminder-day ""` is a usage error; the
   `definePayload` and `customSession` comments describe the church claims.
+- From membership-management's review: `create-church --reminder-day` is an ISO weekday 1-7 (1 Monday,
+  7 Sunday), as membership-management has always stored it; it was 0-6, which made Sunday impossible and
+  `0` a 422 there. The default stays 6 (Saturday).
 - Not changed: a `church` over 200 characters answers `church_required`, not `unknown_church` (harmless).
   An email retried with the same idempotency key across the deploy gets 409 `idempotency_conflict`, because
   the stored hash now covers `?church=` (48-hour window, rare).
@@ -212,7 +215,7 @@ One-off, run once in the deploy (never against a real DB from this branch).
 
 **membership-management** (must match)
 - `PUT /internal/churches/{id}` body `{ timezone, reportReminderDay, reportReminderTime, guestGroupsEnabled }`
-  (`reportReminderTime` is sent as `"HH:MM"`, day `0-6`), 2xx on success; the `create-church` script treats any
+  (`reportReminderTime` is sent as `"HH:MM"`, day an ISO weekday `1-7`, 6 = Saturday), 2xx on success; the `create-church` script treats any
   non-2xx as failure. Church ids are Petra Managua's `petra-managua` or a generated UUID.
 - `POST /internal/member-links/accepted-invite` gets `{ userId, email, churchId }`.
 - Calls to auth-server: `GET /internal/users/with-permission?church=<id>&permission=...` (400
