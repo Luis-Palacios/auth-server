@@ -1,7 +1,9 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2';
 import { type BetterAuthOptions, type BetterAuthPlugin, betterAuth } from 'better-auth';
+import { createAuthMiddleware } from 'better-auth/api';
 import { customSession, jwt, openAPI } from 'better-auth/plugins';
 import { admin as adminPlugin } from 'better-auth/plugins/admin';
+import { organization } from 'better-auth/plugins/organization';
 import { invite } from 'better-invite';
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
@@ -9,8 +11,11 @@ import { db } from '../data/database.js';
 import * as schema from '../data/schemas/auth-schema.js';
 import { pushSubscriptions } from '../data/schemas/push.js';
 import { getLocale, locales } from '../emails/locale.js';
-import { accessControl, parseRoles, permissionsFor, platformRoles } from '../permissions/statements.js';
-import { adminGuard } from './admin-guard.js';
+import { accessControl, churchRoles, parseRoles, permissionsFor, platformRoles } from '../permissions/statements.js';
+import { runAdminGuard } from './admin-guard.js';
+import { churchForNewSession, rememberLastChurch, resolveChurchContext } from './church-context.js';
+import { buildChurchSessionFields, buildJwtClaims } from './church-session.js';
+import { checkChurchSwitch } from './church-switch-guard.js';
 import { config } from './config.js';
 import { sendInviteUserEmail, sendResetPasswordEmail, sendVerifyEmail } from './emails.js';
 import { notifyInviteAccepted } from './member-link-notifier.js';
@@ -39,6 +44,45 @@ async function fillLocaleIfEmpty(
 		console.error(`Could not store the locale for user ${session.userId}`, error);
 	}
 }
+
+// Multi-tenancy rule 10 and the `last_church_id` that feeds it. A new session starts in the church the user
+// used last (or their first); every later change of the session's church (a switch, accepting an invitation)
+// is remembered here, so it covers every way the church changes, not only the set-active endpoint.
+const sessionChurchHooks = {
+	create: {
+		before: async (session: { userId: string }) => {
+			// Never fail a sign-in over this: a session with no church is healed on its first read.
+			try {
+				return { data: { activeOrganizationId: await churchForNewSession(session.userId) } };
+			} catch (error) {
+				console.error(`Could not pick the church of a new session for user ${session.userId}`, error);
+				return;
+			}
+		},
+		after: async (
+			session: { userId: string; impersonatedBy?: string | null | undefined; activeOrganizationId?: unknown },
+			context: { request?: Request | undefined } | null,
+		) => {
+			await fillLocaleIfEmpty(session, context);
+			await rememberLastChurch(
+				session.userId,
+				typeof session.activeOrganizationId === 'string' ? session.activeOrganizationId : null,
+			);
+		},
+	},
+	update: {
+		after: async (
+			session: { userId: string; impersonatedBy?: string | null | undefined; activeOrganizationId?: unknown },
+			context: { request?: Request | undefined } | null,
+		) => {
+			await fillLocaleIfEmpty(session, context);
+			await rememberLastChurch(
+				session.userId,
+				typeof session.activeOrganizationId === 'string' ? session.activeOrganizationId : null,
+			);
+		},
+	},
+};
 
 const baseConfig = {
 	secret: config.betterAuthSecret,
@@ -84,6 +128,12 @@ const baseConfig = {
 				input: true,
 				validator: { input: z.enum(locales) },
 			},
+			// The church used last (rule 10). Set by auth-server itself (sessionChurchHooks), never by the client.
+			lastChurchId: {
+				type: 'string',
+				required: false,
+				input: false,
+			},
 		},
 	},
 	databaseHooks: {
@@ -104,10 +154,7 @@ const baseConfig = {
 				},
 			},
 		},
-		session: {
-			create: { after: fillLocaleIfEmpty },
-			update: { after: fillLocaleIfEmpty },
-		},
+		session: sessionChurchHooks,
 	},
 	// `enabled` is left unset so it falls through to better-auth's own default (on iff
 	// NODE_ENV=production - see config.nodeEnv). window/max here only set the *general* limit;
@@ -141,7 +188,12 @@ const baseConfig = {
 		},
 	},
 	// Rules 5-7 of the user-admin-actions spec: who may change whose role or ban whom.
-	hooks: { before: adminGuard },
+	hooks: {
+		before: createAuthMiddleware(async (ctx) => {
+			await checkChurchSwitch(ctx);
+			await runAdminGuard(ctx);
+		}),
+	},
 	plugins: [
 		adminPlugin({
 			ac: accessControl,
@@ -149,6 +201,29 @@ const baseConfig = {
 			// user.role is the platform role (multi-tenancy rule 6). Church roles live on `member`.
 			defaultRole: 'user',
 			adminRoles: ['platformAdmin'],
+		}),
+		// The church is the tenant (multi-tenancy): an organization is a church, `member.role` its roles
+		// (comma-separated, rule 5). Only the platform scripts create churches. Roles and what they may do come
+		// from statements.ts, the same map that feeds the session and the JWT.
+		organization({
+			allowUserToCreateOrganization: false,
+			ac: accessControl,
+			roles: churchRoles,
+			// The default is 100 people per church, which a church with all its leaders and members could pass.
+			membershipLimit: 2000,
+			invitationLimit: 500,
+			invitationExpiresIn: 60 * 60 * 24 * 7, // 7 days, as better-invite's link was
+			cancelPendingInvitationsOnReInvite: true,
+			requireEmailVerificationOnInvitation: true,
+			schema: {
+				organization: {
+					additionalFields: {
+						// Set by the platform scripts only.
+						ministryId: { type: 'string', required: true, input: false },
+						products: { type: 'string[]', required: false, input: false, defaultValue: ['members'] },
+					},
+				},
+			},
 		}),
 		invite({
 			// Gates /invite/create and /invite/cancel on the `invites` statement (statements.ts), so only
@@ -240,11 +315,15 @@ const baseConfig = {
 				// `permissions` - see statements.ts) go in the payload, not the full user row, which is
 				// definePayload's default when unset (it leaked name/email/ban status/etc.). APIs check
 				// `perms`, never `role`. `sub` (user id) is set by better-auth itself.
-				// Interim (stage 2): replaced by the church-aware payload in stage 3.
-				definePayload: ({ user }) => ({
-					role: user.role,
-					perms: permissionsFor(parseRoles(user.role), ['members']),
-				}),
+				definePayload: async ({ user, session }) => {
+					const { active } = await resolveChurchContext({
+						userId: user.id,
+						sessionId: session.id,
+						activeChurchId: session.activeOrganizationId,
+						lastChurchId: user.lastChurchId,
+					});
+					return buildJwtClaims(active);
+				},
 			},
 		}),
 		openAPI(),
@@ -259,10 +338,20 @@ const authConfig = {
 		// `session`. It replaces the getSession endpoint, so in-process auth.api.getSession callers get
 		// this shape too and still read `.user`. Computed from user.role on every read (cookieCache is
 		// off), so a role change shows on the next request. `baseConfig` is passed only for typing.
-		customSession(
-			async ({ user, session }) => ({ user, session, permissions: permissionsFor(parseRoles(user.role), ['members']) }),
-			baseConfig,
-		),
+		customSession(async ({ user, session }) => {
+			const { memberships, active } = await resolveChurchContext({
+				userId: user.id,
+				sessionId: session.id,
+				activeChurchId: session.activeOrganizationId,
+				lastChurchId: user.lastChurchId,
+			});
+			// `session.activeOrganizationId` is the current church, healed if it was gone (rule 11).
+			return {
+				user,
+				session: { ...session, activeOrganizationId: active?.church.id ?? null },
+				...buildChurchSessionFields(memberships, active, user.role),
+			};
+		}, baseConfig),
 	],
 } satisfies BetterAuthOptions;
 
