@@ -43,16 +43,17 @@ pnpm dlx auth@latest generate # generate auth-migrations
 # create an admin user from scratch, password is prompted (local dev only: unpinned download, interactive)
 pnpm dlx auth@latest create-admin --email admin@example.com --name "Admin" --role admin
 
-# give a signed-up, verified user a role (e.g. the first admin); see "One-off scripts" below
-pnpm exec tsx --env-file-if-exists=.env src/scripts/set-role.ts <email> <role>  # local dev
-node dist/scripts/set-role.js <email> <role>                                    # production image
+# platform commands (multi-tenancy); see "One-off scripts" below
+pnpm cli <create-ministry|create-church|invite-church-admin|set-platform-admin> ...  # local dev
+node dist/scripts/cli.js <command> ...                                                # production image
 ```
 
 Node 24 (`.nvmrc`) is the only runtime, in dev and in prod. Don't use Bun. `pnpm test` runs
 `src/**/*.test.ts(x)` with Node's built-in runner through tsx (`node:test`, `node:assert/strict`, no
 test framework dependency); test files are excluded from the build. Only the notification templates
-and the role permissions (`src/permissions/statements.test.ts`) have tests so far; anything that
-needs the DB or `config` is still checked by hand.
+the permissions (`src/permissions/statements.test.ts`), the pure session/JWT builders
+(`src/lib/church-session.test.ts`) and the church people rules (`src/lib/church-people-rules.test.ts`)
+have tests so far; anything that needs the DB or `config` is still checked by hand.
 
 ## Architecture notes
 
@@ -75,15 +76,25 @@ needs the DB or `config` is still checked by hand.
   and `DATABASE_URL` are read via `config`; `.env` is gitignored and never committed. Only the
   `dev` script loads `.env` (Node's `--env-file-if-exists`, real env vars win); app code must
   never load it (no `dotenv`), so production config comes from real env vars only.
-- **Roles and permissions** (`../docs/specs/roles-and-permissions.md`): `src/permissions/statements.ts`
-  is the only role → permission map in the system. `permissionsFor(role)` turns a role into its
-  statements (`{ resource: action[] }`, unknown/missing role → `{}`), and that one helper feeds both
-  the session (`customSession` adds `permissions` to `get-session` and to in-process
-  `auth.api.getSession`) and the JWT (`definePayload` adds `perms` next to `role`).
-  membership-management and staff-app check those permissions, never role names, so a role change
-  is a `statements.ts` change only. Invite create/cancel are gated with functions on
-  `permissionsFor(inviterUser.role)`; don't switch back to better-invite's `{ statement,
-  permissions }` form, which always passes in 0.5.7.
+- **Roles and permissions** (`../docs/specs/roles-and-permissions.md`, `multi-tenancy.md`):
+  `src/permissions/statements.ts` is the only role → permission map in the system. The church is the
+  tenant: a better-auth organization is a church, a person has one or more `churchRoles` per church
+  (`member.role`, comma-separated), and `permissionsFor(roles, products)` turns them into
+  `{ resource: action[] }` (union; unknown roles and resources of a product the church lacks → nothing).
+  `user.role` is the *platform* role (`platformAdmin` | `user`, `platformRoles`), which grants no church
+  data and alone may ban/unban. That one helper feeds the session and the JWT through
+  `src/lib/church-session.ts` (pure builders) and `church-context.ts` (loads memberships, picks the
+  church by rule 10, heals a session whose church is gone). Session: `customSession` adds
+  `platformRole`, `church`, `churches`, `roles`, `permissions` and sets `session.activeOrganizationId`;
+  JWT: `{ sub, church, roles, perms }` (no `role`). `user.last_church_id` follows every church change
+  (`databaseHooks.session`). Switching is `POST /organization/set-active`, guarded by
+  `church-switch-guard.ts`. membership-management and staff-app check permissions, never role names.
+  The people guard (`admin-guard.ts` → `church-people-guard.ts`, decisions in `church-people-rules.ts`) is
+  the single `hooks.before`: per-church admin protection, no self changes, only real church roles,
+  people listings need `member: update` / `invitation: create`. Invitations are the organization
+  plugin's (`better-invite` is gone); accept link `/accept-invite?invitation=<id>&email=<email>`;
+  `getInvitation` needs the inviter to still be a member, so clients should not rely on it. The Drizzle
+  `db` is built with the relations (`authRelations`): the plugin's joins fail without them.
 - **API/HTTP**: `src/index.ts` mounts `auth.handler` on a [Hono](https://hono.dev/) app at
   `/api/auth/*` (all methods) and a `GET /health` route (`src/routes/health.ts` — debounced DB
   check plus connection-pool stats; `GET /health/live` is the no-DB liveness check for container
@@ -131,25 +142,28 @@ needs the DB or `config` is still checked by hand.
     applies to advisory locks and would make a second run fail instead of wait.
   - All pending migrations run in one transaction, so `CREATE INDEX CONCURRENTLY` needs separate
     handling.
-- **One-off scripts**: `src/scripts/set-role.ts` → `dist/scripts/set-role.js <email> <role>`, run as
-  a one-off task from the app's own task definition (DML only, so the app's DB user is enough). The
-  first admin signs up normally in staff-app (role `pending`), then this promotes them; it's also
-  the break-glass fix if every admin loses access. Constraints to keep:
-  - Like `migrate.ts`, it must **not** import `lib/config.ts`, `lib/auth.ts` or `data/database.ts`:
-    it needs only `DATABASE_URL`, so it still works when the app's config is broken. Valid roles
-    come from `roles` in `permissions/statements.ts`, the same map the admin plugin uses.
-  - It updates `user.role` directly, so better-auth's `databaseHooks` don't run. Only session
-    hooks are configured (`fillLocaleIfEmpty`), so nothing is skipped today; revisit the script if
-    a user-update hook is ever added.
-  - It refuses unverified accounts and doesn't revoke sessions (to lock out a compromised account,
-    ban it). The new role is visible on the user's next request only while `session.cookieCache`
-    stays off.
-  - Exit codes: `0` changed or already set, `1` failure at run time (not found, unverified, DB
-    error), `2` usage error.
-- **Member linking notifier**: `src/lib/member-link-notifier.ts`. `afterAcceptInvite` (under
-  `inviteHooks` in `auth.ts`) calls `notifyInviteAccepted`, which POSTs `{ userId, email }` to
-  membership-management's `/internal/member-links/accepted-invite` with `X-Internal-Token`, so it can
-  link the user to the member with that email. Best-effort: one attempt, a timeout
+- **One-off scripts** (run as one-off tasks from the app's own task definition; DML only, so the
+  app's DB user is enough). Constraints to keep: like `migrate.ts`, they must **not** import
+  `lib/config.ts`, `lib/auth.ts` or `data/database.ts` (only `DATABASE_URL`, so they work when the app's
+  config is broken), except `invite-church-admin`, which sends an email and loads the app config. They
+  write with SQL, so better-auth's `databaseHooks` don't run (none is set on these tables). Exit codes:
+  `0` done, `1` failure at run time, `2` usage error.
+  - `src/scripts/cli.ts` (`pnpm cli <command>`, `node dist/scripts/cli.js <command>`): platform-only
+    commands in `src/scripts/cli/`: `create-ministry`, `create-church` (creates the organization, then
+    `PUT /internal/churches/{id}` on membership-management with the settings; the row is committed only
+    if that call succeeds; needs `MEMBERSHIP_API_URL` and `INTERNAL_API_TOKEN` in the environment),
+    `invite-church-admin` (an `admin` invitation, inviter = the first platform admin) and
+    `set-platform-admin [--remove]`. The first platform admin signs up in staff-app, then
+    `set-platform-admin` (or `--platform-admin` on the data migration) promotes them; it is also the
+    break-glass fix. Sessions are not revoked (ban a compromised account instead).
+  - `src/scripts/migrate-to-multi-tenancy.ts` (`node dist/scripts/migrate-to-multi-tenancy.js
+    [--platform-admin <email> ...] [--dry-run]`): the one-time data migration. Stops when
+    `petra-managua` already has members, because `user.role` would then read as a church role.
+- **Member linking notifier**: `src/lib/member-link-notifier.ts`. `afterAcceptInvitation` (under
+  `organizationHooks` in `auth.ts`) calls `notifyInviteAccepted`, which POSTs `{ userId, email,
+  churchId }` to membership-management's `/internal/member-links/accepted-invite` with
+  `X-Internal-Token`, so it can link the user to the member with that email in that church.
+  Best-effort: one attempt, a timeout
   (`MEMBERSHIP_API_TIMEOUT_MS`), never throws, logs only the `userId` and the status or error code,
   and is aborted from `shutdown.ts`. `MEMBERSHIP_API_URL` and `INTERNAL_API_TOKEN` go through
   `config.ts` like everything else: both required in production, both unset disables it in dev.
@@ -165,7 +179,9 @@ needs the DB or `config` is still checked by hand.
   - `POST /internal/notifications`: renders and sends one email (`src/notifications/send.ts`).
     `{ idempotencyKey, recipientUserId, template, data, path }`, validated in three steps
     (envelope → template key in `notificationTemplates` → that template's `data` schema and `path`
-    pattern). 200 sent (also for a repeat), 404 `recipient_unavailable` (missing, unverified or
+    pattern). `churchId` is required (400 `church_required`, 400 `unknown_church`): it adds
+    `?church=<id>` to the link (email and push) and names the church and ministry in the email footer.
+    200 sent (also for a repeat), 404 `recipient_unavailable` (missing, unverified or
     banned), 409 `idempotency_conflict` (same key, different request), 422
     `invalid_request`/`unknown_template`/`invalid_data`, 503 `send_failed` (the caller retries with
     the same key). A new email type is a new entry in `src/notifications/templates.tsx` plus its
@@ -178,10 +194,12 @@ needs the DB or `config` is still checked by hand.
     that matches the variant), `care-log.shared` (links `/care-log/{id}`, no query), and
     `care-log-conversation.new` and `.reply` (same link; `data`: `actorName`, `kind`, `occurredOn`, `reason` `onEntry|commented|elder`,
     `startedBy`, which is validated but not used by the copy).
-  - `GET /internal/users/with-permission?permission=resource:action&…`: ids of users holding all
-    the given permissions (1–20, each must exist in `statement`, else 422 `invalid_permission`).
-  - `POST /internal/users/permissions` `{ userIds }` (1–500): each user's `permissionsFor(role)`,
-    the JWT's `perms` shape. Unknown and banned users are absent.
+  - `GET /internal/users/with-permission?church=<id>&permission=resource:action&…`: ids of the
+    church's people holding all the given permissions there (1–20, each must exist in `statement`,
+    else 422 `invalid_permission`); `church` is required (400 `church_required`, 400 `unknown_church`).
+  - `POST /internal/users/permissions` `{ churchId, userIds }` (1–500): each user's
+    `permissionsFor(roles, products)` in that church, the JWT's `perms` shape (`{}` for someone not a
+    member there). Unknown and banned users are absent.
   Both user routes leave banned users out (`notBanned()`: ban not set, or expired), the same rule
   better-auth applies at sign-in.
 - **Notification sends**: `notification_sends` (`src/data/schemas/notification-sends.ts`) makes

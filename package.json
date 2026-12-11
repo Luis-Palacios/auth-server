@@ -8,6 +8,7 @@
 		"start": "node --enable-source-maps dist/index.js",
 		"dev": "tsx watch --env-file-if-exists=.env src/index.ts",
 		"email:dev": "email dev --dir src/emails --port 3002",
+		"cli": "tsx --env-file-if-exists=.env src/scripts/cli.ts",
 		"typecheck": "tsc --noEmit",
 		"test": "tsx --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\""
 	},

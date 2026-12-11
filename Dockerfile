@@ -70,7 +70,7 @@ ENV NODE_ENV=production
 
 # Amazon RDS CA bundle. The prod DATABASE_URL ends in
 # ?sslmode=verify-full&sslrootcert=/etc/ssl/rds/global-bundle.pem, and Node's CA store doesn't
-# include the RDS CA, so without this file the app, migrate.js and set-role.js can't connect.
+# include the RDS CA, so without this file the app, migrate.js and the scripts can't connect.
 # pg-connection-string reads it when the URL is parsed; URLs without sslrootcert (local dev,
 # compose) never touch it. Same path in membership-management's image, outside WORKDIR.
 # Owned by root (ADD ignores USER) and 0644: the node user can read it but not change it. A remote

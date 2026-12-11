@@ -73,9 +73,9 @@ pnpm drizzle-kit migrate # run migrations
 # local dev only: create an admin user from scratch, password will be asked
 pnpm dlx auth@latest create-admin --email admin@example.com --name "Admin" --role admin
 
-# give a signed-up, verified user a role, e.g. the first admin (sign up in staff-app first);
-# this is also how it's done in production: node dist/scripts/set-role.js <email> <role>
-pnpm exec tsx --env-file-if-exists=.env src/scripts/set-role.ts admin@example.com admin
+# platform commands (create-ministry, create-church, invite-church-admin, set-platform-admin);
+# in production: node dist/scripts/cli.js <command> ...
+pnpm cli set-platform-admin --email admin@example.com
 ```
 
 `pnpm dev` is for local development only. Production runs the compiled output with Node
