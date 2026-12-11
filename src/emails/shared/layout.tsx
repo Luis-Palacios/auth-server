@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, createContext, type ReactNode, useContext } from 'react';
 import { Body, Button, Container, Head, Heading, Hr, Html, Link, Preview, Section, Text } from 'react-email';
 import type { Locale } from '../locale.js';
 import { colors as c, fonts as f } from './theme.js';
@@ -52,8 +52,16 @@ type EmailShellProps = {
 	children: ReactNode;
 };
 
+// The church (and its ministry) an email is about, named in the footer (multi-tenancy rule 21). Set around a
+// whole email by the sender (notifications/send.ts) so the templates don't each take it as a prop; absent
+// for emails that are not about a church (verify email, reset password).
+export type EmailChurch = { churchName: string; ministryName?: string | undefined };
+const EmailChurchContext = createContext<EmailChurch | null>(null);
+export const EmailChurchProvider = EmailChurchContext.Provider;
+
 // The frame shared by every email: paper background, wordmark, white card, footer line.
 export function EmailShell({ locale, preview, eyebrow, heading, children }: EmailShellProps) {
+	const church = useContext(EmailChurchContext);
 	return (
 		<Html lang={locale}>
 			<Head />
@@ -72,6 +80,7 @@ export function EmailShell({ locale, preview, eyebrow, heading, children }: Emai
 						{children}
 					</Section>
 					<Text style={{ margin: '20px 0 0', fontSize: 13, lineHeight: '20px', color: c.muted }}>
+						{church ? `${church.churchName}${church.ministryName ? ` · ${church.ministryName}` : ''}. ` : ''}
 						{sharedCopy[locale].sentBy}
 					</Text>
 				</Container>

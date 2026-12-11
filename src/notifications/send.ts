@@ -1,7 +1,10 @@
 import { eq } from 'drizzle-orm';
+import { createElement } from 'react';
 import { render } from 'react-email';
+import type { ChurchInfo } from '../data/churches.js';
 import { db } from '../data/database.js';
 import { notificationSends, type StoredResendRequest } from '../data/schemas/notification-sends.js';
+import { EmailChurchProvider } from '../emails/shared/layout.js';
 import { config } from '../lib/config.js';
 import { emailFrom, resend } from '../lib/emails.js';
 import { findRecipient } from './recipient.js';
@@ -13,7 +16,9 @@ export type NotificationRequest = {
 	idempotencyKey: string;
 	recipientUserId: string;
 	template: string;
+	// Already carries `?church=<id>` (withChurch).
 	path: string;
+	church: ChurchInfo;
 	requestHash: string;
 	render: (context: RenderContext) => RenderedEmail;
 };
@@ -38,10 +43,17 @@ async function findOrCreateStoredSend(request: NotificationRequest): Promise<Sto
 	const recipient = await findRecipient(request.recipientUserId);
 	if (!recipient) return null;
 
-	const { subject, react } = request.render({
+	const rendered = request.render({
 		url: `${config.staffAppUrl}${request.path}`,
 		locale: recipient.locale,
 	});
+	const { subject } = rendered;
+	// The footer names the church and its ministry (multi-tenancy rule 21).
+	const react = createElement(
+		EmailChurchProvider,
+		{ value: { churchName: request.church.name, ministryName: request.church.ministry.name } },
+		rendered.react,
+	);
 	const [html, text] = await Promise.all([render(react), render(react, { plainText: true })]);
 	const resendRequest: StoredResendRequest = { from: emailFrom, to: recipient.email, subject, html, text };
 

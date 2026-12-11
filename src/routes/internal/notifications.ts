@@ -1,5 +1,7 @@
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { findChurch } from '../../data/churches.js';
+import { withChurch } from '../../lib/church-link.js';
 import { config } from '../../lib/config.js';
 import { type FanoutResult, fanOutPush, type PushDelivery } from '../../notifications/push-fanout.js';
 import { PushMessageTooLargeError } from '../../notifications/push-message.js';
@@ -59,7 +61,12 @@ export const notificationsRoute = new Hono().post(
 		if (!envelope.success) {
 			return internalError(c, 422, 'invalid_request', 'The body is not a notification request.');
 		}
-		const { idempotencyKey, recipientUserId, template, data, path, channel = 'email' } = envelope.data;
+		const { idempotencyKey, recipientUserId, template, data, path: appPath, channel = 'email' } = envelope.data;
+		if (!envelope.data.churchId) {
+			return internalError(c, 400, 'church_required', 'Name the church: churchId.');
+		}
+		const church = await findChurch(envelope.data.churchId);
+		if (!church) return internalError(c, 400, 'unknown_church', 'There is no such church.');
 		const { notificationId, badgeCount } = envelope.data;
 		const pushFieldsOk =
 			channel === 'push'
@@ -72,10 +79,12 @@ export const notificationsRoute = new Hono().post(
 		// 2. The template, then 3. its data and path.
 		const entry = findNotificationTemplate(template);
 		if (!entry) return internalError(c, 422, 'unknown_template', `Unknown template "${template}".`);
-		const validated = entry.validate(data, path);
+		const validated = entry.validate(data, appPath);
 		if (!validated) {
 			return internalError(c, 422, 'invalid_data', `The data or path doesn't fit template "${template}".`);
 		}
+		// Every link names its church (rule 12). Added after the template checked the path as given.
+		const path = withChurch(appPath, church.id);
 
 		if (channel === 'push') {
 			return sendPush(c, {
@@ -97,6 +106,7 @@ export const notificationsRoute = new Hono().post(
 				recipientUserId,
 				template,
 				path,
+				church,
 				requestHash,
 				render: validated.render,
 			});

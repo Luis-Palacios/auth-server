@@ -36,6 +36,10 @@ export const notificationEnvelope = z.strictObject({
 	template: z.string().max(100),
 	data: z.unknown(),
 	path: z.string(),
+	// The church the notification is about (multi-tenancy). Optional in the shape so the route can answer a
+	// missing one with 400 `church_required`; it names the church and ministry in the email and puts
+	// `?church=<id>` on the link.
+	churchId: z.string().max(200).optional(),
 	// Notifications spec Part 2. Absent = email, so older callers are unchanged. With "push",
 	// notificationId (the in-app entry the push opens, null while in-app is off) and badgeCount (the
 	// recipient's unread count) are required; with "email" they must be absent.

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { createElement } from 'react';
 import { render } from 'react-email';
 import type { Locale } from '../emails/locale.js';
+import { EmailChurchProvider } from '../emails/shared/layout.js';
 import { findNotificationTemplate } from './templates.js';
 
 const url = 'https://staff.example.com/groups/reports/812';
@@ -613,5 +615,25 @@ describe('care-log-conversation rendering', () => {
 		assert.equal(es.subject, 'Roberto Aguilar inició una conversación en un registro de cuidado');
 		const en = await renderText('care-log-conversation.reply', conversation, careLogPath, 'en', careLogUrl);
 		assert.equal(en.subject, 'Roberto Aguilar replied on a care log entry');
+	});
+});
+
+describe('church footer (multi-tenancy rule 21)', () => {
+	it('names the church and ministry inside the provider, and not outside it', async () => {
+		const data = { actorName: 'Ana', kind: 'call', occurredOn: '2026-10-08', reason: 'elder' };
+		const validated = validate('care-log.shared', data, '/care-log/3');
+		assert.ok(validated);
+		const { react } = validated.render({ url, locale: 'en' });
+		assert.equal((await render(react, { plainText: true })).includes('Petra Managua'), false);
+		const wrapped = await render(
+			createElement(
+				EmailChurchProvider,
+				{ value: { churchName: 'Petra Managua', ministryName: 'Ministerio Cristiano Petra' } },
+				react,
+			),
+			{ plainText: true },
+		);
+		assert.ok(wrapped.includes('Petra Managua'));
+		assert.ok(wrapped.includes('Ministerio Cristiano Petra'));
 	});
 });
