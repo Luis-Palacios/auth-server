@@ -1,6 +1,7 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { config } from '../lib/config.js';
+import { authRelations } from './schemas/auth-schema.js';
 
 // node-postgres's own defaults are max: 10, idleTimeoutMillis: 10000, and no
 // connectionTimeoutMillis at all (i.e. an acquire can hang forever) - we keep the first two
@@ -15,6 +16,7 @@ const pool = new Pool({
 	connectionTimeoutMillis: config.dbConnectionTimeoutMs,
 });
 
-const db: NodePgDatabase = drizzle({ client: pool });
+// With the relations, so the organization plugin's joins (member -> user, organization -> members) work.
+const db: NodePgDatabase<typeof authRelations> = drizzle({ client: pool, relations: authRelations });
 
 export { db, pool };
