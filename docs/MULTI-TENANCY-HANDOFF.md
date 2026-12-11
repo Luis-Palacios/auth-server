@@ -29,7 +29,7 @@ API and session shape, recorded below).
 | 4. Invitations replace `better-invite`; guard per church; people-listing gates; invite email | [x] | `07aca3d` |
 | 5. Internal routes and email / push church context; member-link notifier with `churchId` | [x] | `cf0683a` |
 | 6. Data migration script | [x] | `5480f93` |
-| 7. Platform CLI scripts (`pnpm cli ...`) and CLAUDE.md | [ ] | |
+| 7. Platform CLI scripts (`pnpm cli ...`) and CLAUDE.md | [x] | `0c72a91` |
 
 ### Decisions and deviations
 
