@@ -7,7 +7,7 @@ import type { VapidDetails } from './push-vapid.js';
 // means (keep, delete the subscription, retry) is the fan-out's job.
 
 // How long the push service keeps the message while the device is offline (RFC 8030 `TTL`). 24 h, the
-// same as the delivery's own expiry in membership-management: past that, it's stale.
+// same as the delivery's own expiry in members-api: past that, it's stale.
 export const PUSH_TTL_SECONDS = 24 * 60 * 60;
 
 // web-push's `timeout` is a socket *idle* timeout, not a deadline for the whole request. The fan-out

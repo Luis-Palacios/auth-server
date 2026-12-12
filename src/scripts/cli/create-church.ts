@@ -7,12 +7,12 @@ import { EXIT, parseFlags, required, UsageError, withDb } from './common.js';
 export const usage =
 	'create-church --ministry <id> --name <name> --slug <slug> --timezone <IANA zone> [--reminder-day <1-7, ISO: 1 Monday ... 7 Sunday>] [--reminder-time <HH:MM>] [--guest-groups]';
 
-// Today's Petra Managua values (membership-management's REPORT_REMINDER_DAY / _TIME and GUEST_GROUPS_ENABLED).
-// The day is an ISO weekday, as membership-management stores it: 1 Monday ... 7 Sunday, so 6 is Saturday.
+// Today's Petra Managua values (members-api's REPORT_REMINDER_DAY / _TIME and GUEST_GROUPS_ENABLED).
+// The day is an ISO weekday, as members-api stores it: 1 Monday ... 7 Sunday, so 6 is Saturday.
 const DEFAULT_REMINDER_DAY = 6;
 const DEFAULT_REMINDER_TIME = '08:00';
 
-// Creates the church here, then its settings in membership-management (`PUT /internal/churches/{id}`), as one
+// Creates the church here, then its settings in members-api (`PUT /internal/churches/{id}`), as one
 // step: the church row is only committed if that call succeeds, so a failure leaves nothing here. (The
 // call is an upsert, so running the command again after a failed commit is safe.) The two env variables are
 // the ones the app already uses; read here, not through config.ts, so the command needs no app secrets.
@@ -46,7 +46,7 @@ export async function run(args: string[]): Promise<number> {
 
 	const env = z
 		.object({
-			MEMBERSHIP_API_URL: z.url("MEMBERSHIP_API_URL must be set to membership-management's URL"),
+			MEMBERSHIP_API_URL: z.url("MEMBERSHIP_API_URL must be set to members-api's URL"),
 			INTERNAL_API_TOKEN: z.string().min(1, 'INTERNAL_API_TOKEN must be set'),
 		})
 		.safeParse(process.env);
@@ -91,7 +91,7 @@ export async function run(args: string[]): Promise<number> {
 				if (!response.ok) {
 					const body = (await response.json().catch(() => ({}))) as { code?: unknown };
 					throw new Refused(
-						`membership-management answered ${response.status}${typeof body.code === 'string' ? ` ${body.code}` : ''}`,
+						`members-api answered ${response.status}${typeof body.code === 'string' ? ` ${body.code}` : ''}`,
 					);
 				}
 			});

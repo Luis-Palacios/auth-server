@@ -14,7 +14,7 @@ function canonicalJson(value: unknown): string {
 	return JSON.stringify(value);
 }
 
-// Fingerprint of what membership-management asked for under one idempotency key. Same key + a
+// Fingerprint of what members-api asked for under one idempotency key. Same key + a
 // different hash = the caller reused a key for a different email: a bug, answered with 409
 // idempotency_conflict. The key itself isn't part of it (it's the row's primary key).
 export function notificationRequestHash(request: {

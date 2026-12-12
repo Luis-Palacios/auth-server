@@ -7,8 +7,8 @@ import { colors as c } from './shared/theme.js';
 export const CARE_LOG_KINDS = ['call', 'message', 'meeting', 'visit', 'heard', 'note'] as const;
 export type CareLogKind = (typeof CARE_LOG_KINDS)[number];
 
-// Title-case kind labels (care-sharing spec rule 14), as in staff-app's notification list. Used by the
-// push copy and the care conversation email; change them together with staff-app's.
+// Title-case kind labels (care-sharing spec rule 14), as in web's notification list. Used by the
+// push copy and the care conversation email; change them together with web's.
 export const CARE_LOG_KIND_TITLES: Record<Locale, Record<CareLogKind, string>> = {
 	en: {
 		call: 'Call',

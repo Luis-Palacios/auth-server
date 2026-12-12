@@ -10,7 +10,7 @@ import type { GuardContext } from './guard-context.js';
 // The `hooks.before` guard for a church's people (multi-tenancy rules 13-16). better-auth's organization
 // plugin checks `invitation: create | cancel` and `member: update | delete`, and nothing more: on its own an
 // elder could invite or promote an admin, or change their own roles. This runs first, so it holds for any
-// caller, not just staff-app. The decisions are in church-people-rules.ts.
+// caller, not just web. The decisions are in church-people-rules.ts.
 
 type Body = Record<string, unknown>;
 

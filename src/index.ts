@@ -21,19 +21,19 @@ app.use('*', async (c, next) => {
 });
 
 // Only mounted when CORS_ORIGINS lists a cross-origin browser client. Today there is none: the
-// browser reaches /api/auth/* through staff-app's same-origin proxy (see src/lib/config.ts).
+// browser reaches /api/auth/* through web's same-origin proxy (see src/lib/config.ts).
 if (config.corsOrigins.length > 0) {
 	app.use('*', cors({ origin: config.corsOrigins, credentials: true }));
 }
 app.route('/health', healthRoute);
 app.route('/api/push', pushRoute);
 app.route('/internal', internalRoute);
-// The JWKS for service-to-service callers (membership-management's PyJWKClient), answered in-process
+// The JWKS for service-to-service callers (members-api's PyJWKClient), answered in-process
 // so it skips better-auth's rate limiter. That limiter can't find a client IP for a call with no
 // X-Forwarded-For, which only happens inside the VPC (the ALB always appends one), and it logs that
-// only once per process. So without this, membership-management's first key fetch after each restart
-// used up the one warning that should catch a staff-app call that lost the header (the shared-bucket
-// bug, DEPLOYMENT-ROADMAP.md Phase 8). Requests carrying the header (browsers through staff-app's
+// only once per process. So without this, members-api's first key fetch after each restart
+// used up the one warning that should catch a web call that lost the header (the shared-bucket
+// bug, DEPLOYMENT-ROADMAP.md Phase 8). Requests carrying the header (browsers through web's
 // proxy) still go through the handler below and keep their per-IP limit. Same JSON either way.
 // Only behind trusted proxies: with TRUSTED_PROXIES empty, nothing guarantees a headerless request is
 // internal, and resolveAuthRequest fills the header from the TCP peer, so the warning can't fire there.

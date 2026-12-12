@@ -42,13 +42,13 @@ const envSchema = z
 		// port. Defaults to 5000 so local dev keeps working with the default BETTER_AUTH_URL.
 		PORT: z.coerce.number().int().min(1).max(65535).default(5000),
 		// Extra origins better-auth trusts for its CSRF (Origin header) and redirect-target checks, on
-		// top of BETTER_AUTH_URL's origin, which it always trusts. Empty by default: behind the staff-app
+		// top of BETTER_AUTH_URL's origin, which it always trusts. Empty by default: behind the web
 		// proxy the browser's origin *is* BETTER_AUTH_URL's. Entries go to better-auth as-is, so its
 		// wildcard ("https://*.example.org") and custom-scheme ("myapp://", for a mobile app) patterns work.
 		TRUSTED_ORIGINS: z.string().default('').transform(splitCommaList),
 		// Origins allowed to call this service cross-origin from a browser (CORS). Empty by default,
 		// and empty means the CORS middleware isn't mounted at all: no browser calls this service
-		// cross-origin today (staff-app proxies /api/auth/* same-origin). Native mobile apps don't need
+		// cross-origin today (web proxies /api/auth/* same-origin). Native mobile apps don't need
 		// CORS - it's a browser mechanism. Must be exact origins, since that's what browsers send.
 		CORS_ORIGINS: z
 			.string()
@@ -58,7 +58,7 @@ const envSchema = z
 				message:
 					'CORS_ORIGINS must be a comma-separated list of bare origins, e.g. https://app.example.org (no path or trailing slash)',
 			}),
-		// The single canonical origin staff-app is served from - distinct from the origin lists above
+		// The single canonical origin web is served from - distinct from the origin lists above
 		// since this needs to be *one* unambiguous value: every link in an email (invitations,
 		// verification, password reset, notifications) and push is an absolute URL built from it.
 		STAFF_APP_URL: z.url('STAFF_APP_URL must be a valid URL (see .env.example)'),
@@ -72,7 +72,7 @@ const envSchema = z
 		SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
 		RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(10),
 		RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
-		// membership-management's base URL and the shared secret sent to it as X-Internal-Token (see
+		// members-api's base URL and the shared secret sent to it as X-Internal-Token (see
 		// src/lib/member-link-notifier.ts). Optional here so local dev works without that service: unset
 		// disables the notifier. The refines below make both required in production, and require them
 		// together whenever either is set, so a half-configured notifier fails at startup, not at runtime.

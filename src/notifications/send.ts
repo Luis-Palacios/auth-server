@@ -107,7 +107,7 @@ export async function sendNotification(request: NotificationRequest): Promise<Se
 		// Same key, different body at Resend: can only happen if a row was purged and the key reused.
 		if (error.name === 'invalid_idempotent_request') return { outcome: 'idempotency_conflict' };
 		// Everything else (rate limit, concurrent request with this key, 5xx, a config problem such
-		// as an unverified sender) is retried by membership-management until its 24 h expiry.
+		// as an unverified sender) is retried by members-api until its 24 h expiry.
 		return { outcome: 'send_failed', reason: error.name };
 	}
 

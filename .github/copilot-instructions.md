@@ -2,7 +2,7 @@
 
 ## Project context
 
-This is the standalone authentication microservice for the larger `members-management` project. It is a running Node 24 service, not a scaffold. Hono serves Better Auth and custom invite APIs backed by Drizzle/PostgreSQL; the sibling staff application consumes it through a same-origin `/api/auth/*` proxy.
+This is the standalone authentication microservice for the larger `ekklesiaio` project. It is a running Node 24 service, not a scaffold. Hono serves Better Auth and custom invite APIs backed by Drizzle/PostgreSQL; the sibling staff application consumes it through a same-origin `/api/auth/*` proxy.
 
 Use pnpm only (pinned to `12.3.4`) and Node 24 (`.nvmrc`). Copy `.env.example` to `.env` for local development; `pnpm dev` loads that file. Production receives real environment variables, and application code must not load `.env` or read `process.env` outside `src/lib/config.ts`. The existing one-off migration and role scripts deliberately validate `DATABASE_URL` independently so they do not depend on app configuration; see `CLAUDE.md` before changing them. The documented local role command explicitly opts into loading `.env`. Never commit `.env` or secrets. `BETTER_AUTH_SECRET` must be high entropy and at least 32 characters (`openssl rand -base64 32`).
 

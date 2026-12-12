@@ -10,12 +10,12 @@ import type {
 } from './templates.js';
 
 // Title and body of a push, from a template's already validated `data` (notifications spec, *Copy
-// (en / es)*). The same strings as staff-app's notification list: the title is the entry's title and
+// (en / es)*). The same strings as web's notification list: the title is the entry's title and
 // the body its secondary line. Only what the emails' data carries (rule 8), never comment text.
 // Pure: no I/O, no config.
 export type PushCopy = { title: string; body: string };
 
-// {weekStart}: "Nov 22" / "22 nov" (staff-app's formatCalendarShortDate).
+// {weekStart}: "Nov 22" / "22 nov" (web's formatCalendarShortDate).
 function formatShortDate(iso: string, locale: Locale): string {
 	return formatCalendarWith(iso, locale, { month: 'short', day: 'numeric' }) ?? '';
 }
@@ -112,7 +112,7 @@ export function reportReminderPushCopy(data: ReportReminderData, locale: Locale)
 	};
 }
 
-// Care log kinds (care-sharing spec rule 14), title-cased as in staff-app's notification list.
+// Care log kinds (care-sharing spec rule 14), title-cased as in web's notification list.
 const careLogKinds = CARE_LOG_KIND_TITLES;
 
 export function careLogSharedPushCopy(data: CareLogSharedData, locale: Locale): PushCopy {

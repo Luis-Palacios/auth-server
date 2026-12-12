@@ -5,7 +5,7 @@ import { check, index, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-co
 // same bytes (Resend rejects a reused idempotency key with a different body).
 export type StoredResendRequest = { from: string; to: string; subject: string; html: string; text: string };
 
-// One row per idempotency key from membership-management: what auth-server is about to send, or
+// One row per idempotency key from members-api: what auth-server is about to send, or
 // sent, for that key. Rendered once; retries reuse resend_request. Purged after 48 h (longer than
 // Resend keeps keys and than a delivery lives). No FK to user: the row is a short-lived send record
 // whose lifetime is the purge, not the user's.

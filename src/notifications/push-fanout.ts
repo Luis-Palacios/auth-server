@@ -8,10 +8,10 @@ import { type DeviceAnswer, sendToDevice } from './push-send.js';
 import { vapidDetails } from './push-vapid.js';
 import { findRecipient } from './recipient.js';
 
-// One push delivery from membership-management, sent to every device of its recipient (notifications
+// One push delivery from members-api, sent to every device of its recipient (notifications
 // spec rule 20, *The fan-out and its outcome*).
 
-// membership-management gives up on the whole request after 5 s. The devices are sent in parallel and
+// members-api gives up on the whole request after 5 s. The devices are sent in parallel and
 // we stop waiting at 4 s, leaving time for the database writes and the response. A device still
 // pending then counts as transient: the retry skips the ones already recorded in push_sends. If its
 // request completes later anyway, the duplicate is replaced (Topic at the push service, tag on screen).

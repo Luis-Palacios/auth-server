@@ -1,6 +1,6 @@
 # auth-server
 
-Standalone authentication service for the `members-management` project, built on
+Standalone authentication service for the `ekklesiaio` project, built on
 [Better Auth](https://www.better-auth.com/).
 
 ## Status
@@ -94,7 +94,7 @@ Running `pnpm dev` (or `pnpm start` after a build) starts a Hono server (listeni
   `db: 'up'|'down'` (503 on failure or while shutting down) plus pool stats
 - `/health/live` — liveness check for container healthchecks (Docker, compose, ECS): touches no DB,
   so a DB outage doesn't get the container restarted in a loop; 200 while the process answers
-- `/internal/*` — server-to-server routes for membership-management only, behind
+- `/internal/*` — server-to-server routes for members-api only, behind
   `X-Internal-Token` (`INTERNAL_API_TOKEN`): `POST /internal/notifications` sends one email
   (idempotent per key), `GET /internal/users/with-permission` and `POST /internal/users/permissions`
   answer who can read what. Not for browsers, and the load balancer shouldn't route it from the

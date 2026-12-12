@@ -7,7 +7,7 @@ const PURGE_EVERY_MS = 60 * 60 * 1000; // hourly
 const FIRST_PURGE_AFTER_MS = 60 * 1000; // a minute after start, off the startup path
 
 // 48 h is longer than Resend keeps idempotency keys (24 h) and than a delivery lives (24 h, its
-// expiry in membership-management), so no retry can need a row this deletes. The cutoff is the
+// expiry in members-api), so no retry can need a row this deletes. The cutoff is the
 // database's now(), not this process's clock. Idempotent: several instances running it is harmless.
 export async function purgeOldNotificationSends(): Promise<number> {
 	const result = await db

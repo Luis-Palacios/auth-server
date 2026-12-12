@@ -13,7 +13,7 @@ import {
 	unsubscribeBody,
 } from '../../notifications/push-input.js';
 
-// Routes staff-app's server actions call with the user's session cookie (notifications spec, Part 2).
+// Routes web's server actions call with the user's session cookie (notifications spec, Part 2).
 // Every error is { code, message }. Not under /api/auth, so better-auth's handler never sees them.
 const MAX_BODY_BYTES = 4 * 1024;
 

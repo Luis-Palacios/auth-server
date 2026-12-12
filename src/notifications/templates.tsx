@@ -57,7 +57,7 @@ const reportConversationData = z.strictObject({
 	startedBy: z.enum(['elders', 'leaders']),
 });
 
-// A thread's deep link in staff-app: a member's row, a guest's row, or a report section. Anchored,
+// A thread's deep link in web: a member's row, a guest's row, or a report section. Anchored,
 // so only a path on our own app is ever accepted (never a full URL, never "//host").
 const reportConversationPath =
 	/^\/groups\/reports\/[1-9]\d*\?(?:person|guest)=[1-9]\d*$|^\/groups\/reports\/[1-9]\d*\?section=(?:prayer|praise|followUp)$/;
@@ -79,7 +79,7 @@ const reportSubmittedData = z.discriminatedUnion('held', [
 	z.strictObject({ ...reportSubmittedCommon, held: z.literal(false) }),
 ]);
 
-// The report itself in staff-app, no query. Anchored, like the conversation links.
+// The report itself in web, no query. Anchored, like the conversation links.
 const reportPath = /^\/groups\/reports\/[1-9]\d*$/;
 
 // `report.reminder`: one weekly email per leader listing the groups still missing this week's
@@ -116,7 +116,7 @@ const careLogConversationData = z.strictObject({
 	startedBy: z.enum(['elders', 'leaders']),
 });
 
-// A care log entry in staff-app, no query or fragment. Anchored.
+// A care log entry in web, no query or fragment. Anchored.
 const careLogPath = /^\/care-log\/[1-9]\d*$/;
 
 // What each template's `data` parses to; the push copy (push-copy.ts) renders from these.

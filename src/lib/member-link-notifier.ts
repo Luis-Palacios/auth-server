@@ -1,6 +1,6 @@
 import { config } from './config.js';
 
-// Tells membership-management that an invite was accepted, so it can link the new user to the member
+// Tells members-api that an invite was accepted, so it can link the new user to the member
 // with that email (see docs/MEMBER-LINKING-HANDOFF.md). Best-effort by design: if this fails the user
 // just shows up as a "Suggested match" and staff link them by hand, so it must never fail the accept.
 
@@ -35,7 +35,7 @@ export async function notifyInviteAccepted({
 		const response = await fetch(`${config.membershipApiUrl}/internal/member-links/accepted-invite`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json', 'X-Internal-Token': config.internalApiToken as string },
-			// `churchId` is required by membership-management (multi-tenancy): the email is matched among that
+			// `churchId` is required by members-api (multi-tenancy): the email is matched among that
 			// church's members only.
 			body: JSON.stringify({ userId, email, churchId }),
 			signal: AbortSignal.any([AbortSignal.timeout(config.membershipApiTimeoutMs), shutdownController.signal]),

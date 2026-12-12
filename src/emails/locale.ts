@@ -4,8 +4,8 @@ export type Locale = (typeof locales)[number];
 // Missing or unsupported values fall back to this in the email sender.
 export const defaultLocale: Locale = 'en';
 
-// The language the user picked in staff-app's account menu. Must match LOCALE_COOKIE in
-// staff-app/lib/locale-shared.ts. staff-app only writes it when the user picks, so it's
+// The language the user picked in web's account menu. Must match LOCALE_COOKIE in
+// web/lib/locale-shared.ts. web only writes it when the user picks, so it's
 // usually absent for signed-out flows (forgot password, sign-up) - hence the
 // Accept-Language fallback below.
 const LOCALE_COOKIE = 'ekk_locale';
@@ -24,7 +24,7 @@ function localeFromCookie(header: string | null | undefined): Locale | undefined
 // First language in an Accept-Language header that we support, by primary subtag ("es-NI" -> "es").
 // Walks the list in the browser's order rather than sorting by q-value (browsers already send it
 // most-preferred first) and skips q=0 entries ("not this one"). Same rules as
-// localeFromAcceptLanguage in staff-app/lib/locale.ts, so the email matches the page the user saw.
+// localeFromAcceptLanguage in web/lib/locale.ts, so the email matches the page the user saw.
 function localeFromAcceptLanguage(header: string | null | undefined): Locale | undefined {
 	if (!header) return undefined;
 
@@ -42,8 +42,8 @@ function localeFromAcceptLanguage(header: string | null | undefined): Locale | u
 	return undefined;
 }
 
-// Resolve the email language from the incoming request, in the same order staff-app uses for its
-// pages: the user's explicit pick (cookie), then the browser's language (Accept-Language - staff-app's
+// Resolve the email language from the incoming request, in the same order web uses for its
+// pages: the user's explicit pick (cookie), then the browser's language (Accept-Language - web's
 // /api/auth/* proxy forwards both headers unchanged). Returns undefined when neither yields a supported
 // locale, or when the callback has no request, so the sender applies defaultLocale.
 export function getLocale(request: Request | undefined): Locale | undefined {

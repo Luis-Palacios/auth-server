@@ -10,8 +10,8 @@ rate limiting, and the `admin`, `jwt`, and `openAPI` plugins. `src/index.ts` mou
 handler on a Hono app (`/api/auth/*`) plus a health-check route (`src/routes/health.ts`), and
 serves it via `@hono/node-server`. All environment configuration is centralized and validated in
 `src/lib/config.ts` — never read `process.env` directly elsewhere. Treat this as the foundation
-of a standalone auth microservice within the larger `members-management` project (sibling
-directory: `../membership-management`), not as a finished product. `ROADMAP.md` tracks the in-progress production-readiness hardening
+of a standalone auth microservice within the larger `ekklesiaio` project (sibling
+directory: `../members-api`), not as a finished product. `ROADMAP.md` tracks the in-progress production-readiness hardening
 work (connection pooling, HTTP timeouts, rate limiting, graceful shutdown, etc.) one phase at a
 time; pick up at whichever phase is still marked `[ ]`.
 
@@ -68,7 +68,7 @@ have tests so far; anything that needs the DB or `config` is still checked by ha
   `customRules` raises the max to 300 for `/get-session` and `/token`, and the count only resets
   after a full window with no allowed request, so it isn't a per-window rate),
   and the `admin`, `jwt` (JWKS served at `/.well-known/jwks.json`), and `openAPI` plugins.
-  When `TRUSTED_PROXIES` is set, a JWKS request with no `X-Forwarded-For` (membership-management's
+  When `TRUSTED_PROXIES` is set, a JWKS request with no `X-Forwarded-For` (members-api's
   key fetch, from inside the VPC) is answered in-process by a route in `src/index.ts` and skips the rate limiter, so it doesn't use
   up better-auth's once-per-process "could not determine a client IP" warning; requests with the
   header still go through `auth.handler` and its per-IP limit.
@@ -88,7 +88,7 @@ have tests so far; anything that needs the DB or `config` is still checked by ha
   `platformRole`, `church`, `churches`, `roles`, `permissions` and sets `session.activeOrganizationId`;
   JWT: `{ sub, church, roles, perms }` (no `role`). `user.last_church_id` follows every church change
   (`databaseHooks.session`). Switching is `POST /organization/set-active`, guarded by
-  `church-switch-guard.ts`. membership-management and staff-app check permissions, never role names.
+  `church-switch-guard.ts`. members-api and web check permissions, never role names.
   The people guard (`admin-guard.ts` → `church-people-guard.ts`, decisions in `church-people-rules.ts`) is
   the single `hooks.before`: per-church admin protection, no self changes, only real church roles,
   people listings need `member: update` / `invitation: create`. Invitations are the organization
@@ -102,7 +102,7 @@ have tests so far; anything that needs the DB or `config` is still checked by ha
   (default 5000, independent of `BETTER_AUTH_URL`, which is the public URL). Origins are two separate settings: `TRUSTED_ORIGINS` feeds better-auth's
   `trustedOrigins` (CSRF and redirect checks; `BETTER_AUTH_URL`'s origin is always trusted, so it's
   empty in prod), and `CORS_ORIGINS` mounts `hono/cors` only when non-empty (no browser calls this
-  service cross-origin: staff-app proxies `/api/auth/*` same-origin). The underlying `http.Server` has
+  service cross-origin: web proxies `/api/auth/*` same-origin). The underlying `http.Server` has
   `requestTimeout`/`headersTimeout`/`keepAliveTimeout` configured so a slow/stalled client can't
   hold a connection open indefinitely (see `REQUEST_TIMEOUT_MS` etc. in `.env.example`). Client IP
   for rate limiting is controlled by `TRUSTED_PROXIES` (comma-separated IPs/CIDRs of the load
@@ -150,10 +150,10 @@ have tests so far; anything that needs the DB or `config` is still checked by ha
   `0` done, `1` failure at run time, `2` usage error.
   - `src/scripts/cli.ts` (`pnpm cli <command>`, `node dist/scripts/cli.js <command>`): platform-only
     commands in `src/scripts/cli/`: `create-ministry`, `create-church` (creates the organization, then
-    `PUT /internal/churches/{id}` on membership-management with the settings; the row is committed only
+    `PUT /internal/churches/{id}` on members-api with the settings; the row is committed only
     if that call succeeds; needs `MEMBERSHIP_API_URL` and `INTERNAL_API_TOKEN` in the environment),
     `invite-church-admin` (an `admin` invitation, inviter = the first platform admin) and
-    `set-platform-admin [--remove]`. The first platform admin signs up in staff-app, then
+    `set-platform-admin [--remove]`. The first platform admin signs up in web, then
     `set-platform-admin` (or `--platform-admin` on the data migration) promotes them; it is also the
     break-glass fix. Sessions are not revoked (ban a compromised account instead).
   - `src/scripts/migrate-to-multi-tenancy.ts` (`node dist/scripts/migrate-to-multi-tenancy.js
@@ -161,15 +161,15 @@ have tests so far; anything that needs the DB or `config` is still checked by ha
     `petra-managua` already has members, because `user.role` would then read as a church role.
 - **Member linking notifier**: `src/lib/member-link-notifier.ts`. `afterAcceptInvitation` (under
   `organizationHooks` in `auth.ts`) calls `notifyInviteAccepted`, which POSTs `{ userId, email,
-  churchId }` to membership-management's `/internal/member-links/accepted-invite` with
+  churchId }` to members-api's `/internal/member-links/accepted-invite` with
   `X-Internal-Token`, so it can link the user to the member with that email in that church.
   Best-effort: one attempt, a timeout
   (`MEMBERSHIP_API_TIMEOUT_MS`), never throws, logs only the `userId` and the status or error code,
   and is aborted from `shutdown.ts`. `MEMBERSHIP_API_URL` and `INTERNAL_API_TOKEN` go through
   `config.ts` like everything else: both required in production, both unset disables it in dev.
   Never await it in the accept path.
-- **Internal API (`/internal/*`)**: server-to-server routes called only by membership-management,
-  mounted in `src/index.ts` from `src/routes/internal/` and never proxied by staff-app. Every route
+- **Internal API (`/internal/*`)**: server-to-server routes called only by members-api,
+  mounted in `src/index.ts` from `src/routes/internal/` and never proxied by web. Every route
   sits behind `requireInternalToken` (`X-Internal-Token`, the same `INTERNAL_API_TOKEN` as the
   notifier, compared as SHA-256 digests with `timingSafeEqual`): token unset → 503
   `internal_api_disabled`, wrong or missing → 401 `invalid_token`. Every error body is
@@ -224,14 +224,14 @@ have tests so far; anything that needs the DB or `config` is still checked by ha
   the email's language. `fillLocaleIfEmpty` in `auth.ts`, on `databaseHooks.session.create.after`
   and `session.update.after`, fills it from the request's `Accept-Language` only while it's empty
   (skipped for impersonation). It's an `input: true` field, so `update-user` can set it too
-  (staff-app's language picker will, in its part of the spec). Empty → the default locale.
+  (web's language picker will, in its part of the spec). Empty → the default locale.
 - **Docker image**: multi-stage `Dockerfile` (Alpine, Node and Alpine pinned exactly, non-root
   `node` user, exec-form `CMD` so node is PID 1 and gets SIGTERM). `.pnpmfile.cjs` drops
   better-auth's optional `drizzle-kit` peer, so `--prod` installs don't ship drizzle-kit/esbuild.
   The lockfile records its checksum, so the Dockerfile has to bind-mount it in both install steps.
   The final stage ships the Amazon RDS CA bundle at `/etc/ssl/rds/global-bundle.pem` (checksum
   pinned; the prod `DATABASE_URL` uses `sslmode=verify-full&sslrootcert=` that path). Keep the path
-  in step with membership-management's image.
+  in step with members-api's image.
 - **Module system**: ESM throughout (`"type": "module"` in `package.json`), TypeScript compiled
   with `module: nodenext` / `target: esnext`. `verbatimModuleSyntax` and `isolatedModules` are on,
   so use explicit `import type` for type-only imports. Relative imports use `.js` specifiers

@@ -10,14 +10,14 @@ import { type SendResult, sendNotification } from '../../notifications/send.js';
 import { findNotificationTemplate, notificationEnvelope } from '../../notifications/templates.js';
 import { internalError } from './auth.js';
 
-// Real requests are well under 1 KB; anything near this is not from membership-management.
+// Real requests are well under 1 KB; anything near this is not from members-api.
 const MAX_BODY_BYTES = 16 * 1024;
 
 // The push branch (notifications spec Part 2): one delivery to every device of the recipient. Logs one
 // line per request: key, template, outcome; never endpoints, names or data.
 async function sendPush(c: Context, delivery: PushDelivery) {
 	const label = `Push ${delivery.idempotencyKey} (${delivery.template})`;
-	// Off here but on at membership-management: a deploy-order or config slip. 503 so it retries until the
+	// Off here but on at members-api: a deploy-order or config slip. 503 so it retries until the
 	// delivery expires (a 404 would read as "route not deployed" there).
 	if (!config.pushEnabled) {
 		console.warn(`${label}: push is off (PUSH_NOTIFICATIONS_ENABLED)`);

@@ -5,7 +5,7 @@ import { config } from '../lib/config.js';
 // call (`sendNotification(…, { vapidDetails })`) instead of web-push's global `setVapidDetails()`, so
 // nothing depends on import order and a test can pass its own keys.
 //
-// - The public key was given to each browser at subscribe time (staff-app reads it from
+// - The public key was given to each browser at subscribe time (web reads it from
 //   GET /api/push/config); the push service bound the subscription to it.
 // - The private key signs a short JWT per request (aud = the push service's origin, exp ≤ 24 h,
 //   sub = `subject`). The push service checks it against the bound public key: only the holder of

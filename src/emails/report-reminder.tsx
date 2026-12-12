@@ -10,7 +10,7 @@ import { colors as c } from './shared/theme.js';
 // unsubmitted groups, whether each has a saved draft, the week's encouragement and the link.
 export type ReportReminderEmailProps = {
 	recipientName: string;
-	// Already sorted by membership-management (group name, then id); never re-sorted here.
+	// Already sorted by members-api (group name, then id); never re-sorted here.
 	groups: { name: string; hasDraft: boolean }[];
 	// ISO date (YYYY-MM-DD) of the church Sunday; picks the week's Scripture entry.
 	weekStart: string;

@@ -1,4 +1,4 @@
-// Every link in an email or push notification names its church (multi-tenancy rule 12): staff-app switches
+// Every link in an email or push notification names its church (multi-tenancy rule 12): web switches
 // to that church first if the reader holds a role there, then drops the parameter. `path` is an app path the
 // template already validated, with or without a query.
 export function withChurch(path: string, churchId: string): string {

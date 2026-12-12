@@ -4,7 +4,7 @@ import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { config } from '../../lib/config.js';
 
-// Every error from /internal/* has this body, so membership-management can log a `code` and tell a
+// Every error from /internal/* has this body, so members-api can log a `code` and tell a
 // version mismatch ("unknown_template") from an outage. A bare 404 means "no such route".
 export function internalError(c: Context, status: ContentfulStatusCode, code: string, message: string) {
 	return c.json({ code, message }, status);
@@ -16,7 +16,7 @@ function digest(value: string): Buffer {
 	return createHash('sha256').update(value).digest();
 }
 
-// Only membership-management calls /internal/*, with the shared INTERNAL_API_TOKEN in X-Internal-Token
+// Only members-api calls /internal/*, with the shared INTERNAL_API_TOKEN in X-Internal-Token
 // (the reverse of member-link-notifier.ts). Unset token = the feature is off in this environment: 503,
 // which the caller treats as transient. The header is never logged.
 export const requireInternalToken = createMiddleware(async (c, next) => {

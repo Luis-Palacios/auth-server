@@ -113,8 +113,8 @@ const baseConfig = {
 			// Deliberately ignoring the plugin-built `url` here (auth-server's GET /verify-email,
 			// which verifies - and, with autoSignInAfterVerification, signs in - on page load, so a
 			// mail client's link scanner prefetching it would consume the token and get the session).
-			// Instead, point at a staff-app page that only calls that endpoint when the user presses
-			// a button - see app/(auth)/verify-email/ in staff-app. `email` lets that page offer
+			// Instead, point at a web page that only calls that endpoint when the user presses
+			// a button - see app/(auth)/verify-email/ in web. `email` lets that page offer
 			// "resend" when the token has expired.
 			const verificationUrl = `${config.staffAppUrl}/verify-email?token=${encodeURIComponent(token)}&email=${encodeURIComponent(user.email)}`;
 			const locale = getLocale(request);
@@ -123,7 +123,7 @@ const baseConfig = {
 	},
 	// The language emails are sent in when there's no browser request behind them (conversation
 	// emails). Filled in at sign-in while empty, changed only when the user picks a language
-	// (staff-app calls update-user). null = not known yet; senders fall back to defaultLocale.
+	// (web calls update-user). null = not known yet; senders fall back to defaultLocale.
 	user: {
 		additionalFields: {
 			locale: {
@@ -169,7 +169,7 @@ const baseConfig = {
 	// "max per window" is not a rate here. Each allowed request moves the window forward, so an IP's
 	// count (kept per path) only resets after a full window with no allowed request: `max` requests
 	// with no such pause get a 429, however slowly they arrive (better-auth 1.7.2's decideConsume).
-	// /get-session and /token get a higher max because every staff-app page load and server action
+	// /get-session and /token get a higher max because every web page load and server action
 	// calls them, and everyone behind one IP (church Wi-Fi) shares the count. They stay limited, not
 	// exempt: get-session hits the database on every call and browsers can reach it too. Keys are
 	// exact matches on the path without /api/auth or a trailing slash, as the limiter normalizes it.
@@ -220,7 +220,7 @@ const baseConfig = {
 			cancelPendingInvitationsOnReInvite: true,
 			requireEmailVerificationOnInvitation: true,
 			sendInvitationEmail: async ({ id, email, role, organization: church, inviter }, request) => {
-				// The link goes to a staff-app page (app/(auth)/accept-invite/): sign up with this email
+				// The link goes to a web page (app/(auth)/accept-invite/): sign up with this email
 				// pre-filled and verify it, or sign in, then `organization.acceptInvitation({ invitationId })`
 				// through the same-origin /api/auth/* proxy (rule 16). It carries no `church` parameter: the
 				// invitee isn't in that church yet, and accepting makes it their current one.
@@ -239,10 +239,10 @@ const baseConfig = {
 				});
 			},
 			organizationHooks: {
-				// Tells membership-management so it can link the new person to the member with that email in
+				// Tells members-api so it can link the new person to the member with that email in
 				// that church (member-user-linking spec, D1, now per church: rule 16). Runs only on accept, never
 				// on cancel or reject. The notifier never throws and isn't awaited, so a slow or down
-				// membership-management can't delay or fail the accept. The invitation's own address is the one
+				// members-api can't delay or fail the accept. The invitation's own address is the one
 				// to match: the user's email is the same one, compared without case when accepting.
 				afterAcceptInvitation: async ({ invitation, user: invitee, organization: church }) => {
 					void notifyInviteAccepted({ userId: invitee.id, email: invitation.email, churchId: church.id });
