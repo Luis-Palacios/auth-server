@@ -93,6 +93,13 @@ DATABASE_URL=postgresql://…/auth_server_test pnpm exec tsx src/migrate.ts
 TEST_DATABASE_URL=postgresql://…/auth_server_test pnpm test
 ```
 
+To run the same checks before every push (branch name, lint, typecheck, tests; about 10 s), turn on the
+repo's pre-push hook once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
 ## API
 
 Running `pnpm dev` (or `pnpm start` after a build) starts a Hono server (listening on `PORT`, default

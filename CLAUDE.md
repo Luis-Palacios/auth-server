@@ -67,7 +67,13 @@ test framework dependency); test files and `src/test-support/` are excluded from
   Biome sorts imports, so import order can't be relied on. `src/test-support/fixtures.ts` creates users
   through better-auth, churches and memberships with SQL, and replaces `resend.emails.send` with a stub.
 - **CI** (`.github/workflows/ci.yml`, every PR and push to `main`): `biome ci .`, typecheck, build,
-  `node dist/migrate.js` on a Postgres service, then `pnpm test` with `TEST_DATABASE_URL` set.
+  `node dist/migrate.js` on a Postgres service, then `pnpm test` with `TEST_DATABASE_URL` set. `main`
+  is protected: a push to it is refused unless that commit's `check` job passed, so open the PR and let
+  CI finish before `/sync-main merge`.
+- **Pre-push hook** (`.githooks/pre-push`, opt-in per clone: `git config core.hooksPath .githooks`):
+  branch-name rule, `biome ci .`, typecheck and `pnpm test` (integration tests only if
+  `TEST_DATABASE_URL` is set), about 10 s. Plain POSIX sh, no dependency; never install it from a
+  `prepare` script (the Docker image's `pnpm install --prod` has no `.git`).
 
 ## Architecture notes
 
