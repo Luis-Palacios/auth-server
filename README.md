@@ -7,7 +7,8 @@ Standalone authentication service for the `ekklesiaio` project, built on
 
 Early-stage but running: a Hono app mounts the Better Auth handler at `/api/auth/*` and a
 `/health` route, backed by a Drizzle/PostgreSQL database, with the `admin`, `jwt`, and `openAPI`
-(interactive docs) plugins plus built-in rate limiting enabled. No `test` script yet. See [`ROADMAP.md`](./ROADMAP.md) for the in-progress production-readiness
+(interactive docs) plugins plus built-in rate limiting enabled. CI runs lint, typecheck, build and the
+unit and integration tests on every PR. See [`ROADMAP.md`](./ROADMAP.md) for the in-progress production-readiness
 hardening work (connection pooling, HTTP timeouts, rate limiting, etc.).
 
 ## Prerequisites
@@ -60,6 +61,7 @@ pnpm dev                          # run the API with tsx, restarting on file cha
 pnpm build                        # compile src/ to dist/ (tsconfig.build.json)
 pnpm start                        # run the compiled server: node --enable-source-maps dist/index.js
 pnpm typecheck                    # type-check (tsc --noEmit)
+pnpm test                         # unit tests; integration tests too when TEST_DATABASE_URL is set
 
 pnpm exec biome check .           # lint
 pnpm exec biome check --write .   # lint + auto-fix
@@ -80,7 +82,16 @@ pnpm cli set-platform-admin --email admin@example.com
 
 `pnpm dev` is for local development only. Production runs the compiled output with Node
 (`pnpm build`, then `pnpm start`), so `tsx` and the rest of the dev dependencies aren't needed
-there. No `test` script is defined yet.
+there.
+
+The integration tests need an empty, migrated database whose name contains `test` or `scratch`
+(details in `CLAUDE.md`):
+
+```bash
+createdb auth_server_test
+DATABASE_URL=postgresql://…/auth_server_test pnpm exec tsx src/migrate.ts
+TEST_DATABASE_URL=postgresql://…/auth_server_test pnpm test
+```
 
 ## API
 

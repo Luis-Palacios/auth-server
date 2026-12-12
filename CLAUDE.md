@@ -50,10 +50,23 @@ node dist/scripts/cli.js <command> ...                                          
 
 Node 24 (`.nvmrc`) is the only runtime, in dev and in prod. Don't use Bun. `pnpm test` runs
 `src/**/*.test.ts(x)` with Node's built-in runner through tsx (`node:test`, `node:assert/strict`, no
-test framework dependency); test files are excluded from the build. Only the notification templates
-the permissions (`src/permissions/statements.test.ts`), the pure session/JWT builders
-(`src/lib/church-session.test.ts`) and the church people rules (`src/lib/church-people-rules.test.ts`)
-have tests so far; anything that needs the DB or `config` is still checked by hand.
+test framework dependency); test files and `src/test-support/` are excluded from the build.
+
+- **Unit tests** cover the pure logic (permissions, session/JWT builders, church people rules,
+  templates, push input/outcome/copy, VAPID keys, request hash) and need nothing.
+- **Integration tests** run against a real Postgres only when `TEST_DATABASE_URL` is set, and are
+  skipped otherwise: `src/routes/internal/internal-api.test.ts` (the `/internal/*` contract,
+  notification idempotency with Resend stubbed, the user routes) and `src/lib/church-people-guard.test.ts`
+  (the people guard and church switch through `auth.api`). The database must be migrated and its name
+  must contain `test` or `scratch`; tests add rows with random ids and delete them, so files run in
+  parallel against one database. Locally:
+  `createdb auth_server_test && DATABASE_URL=<its url> pnpm exec tsx src/migrate.ts && TEST_DATABASE_URL=<its url> pnpm test`.
+- A test that loads `config.ts` (directly or through `db`, `auth`, a route) imports
+  `src/test-support/env.js` statically and everything config-dependent with `await import()` after it:
+  Biome sorts imports, so import order can't be relied on. `src/test-support/fixtures.ts` creates users
+  through better-auth, churches and memberships with SQL, and replaces `resend.emails.send` with a stub.
+- **CI** (`.github/workflows/ci.yml`, every PR and push to `main`): Biome on `src/`, typecheck, build,
+  `node dist/migrate.js` on a Postgres service, then `pnpm test` with `TEST_DATABASE_URL` set.
 
 ## Architecture notes
 

@@ -23,7 +23,7 @@ pnpm drizzle-kit generate         # generate migrations from the Drizzle schema
 pnpm drizzle-kit migrate          # apply migrations
 ```
 
-`pnpm test` runs `src/**/*.test.ts(x)` with Node's test runner through tsx; tests are excluded from the build. Use `pnpm typecheck` and `pnpm exec biome check .` to validate changes as well. `tsc` does not remove stale `dist/` output, so delete affected generated files after renaming or removing source files.
+`pnpm test` runs `src/**/*.test.ts(x)` with Node's test runner through tsx; tests and `src/test-support/` are excluded from the build. Integration tests (`internal-api.test.ts`, `church-people-guard.test.ts`) run only when `TEST_DATABASE_URL` names a migrated database containing `test` or `scratch`, and are skipped otherwise; CI (`.github/workflows/ci.yml`) runs them against a Postgres service. Use `pnpm typecheck` and `pnpm exec biome check .` to validate changes as well. `tsc` does not remove stale `dist/` output, so delete affected generated files after renaming or removing source files.
 
 ## Architecture
 
