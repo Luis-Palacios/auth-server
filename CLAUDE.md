@@ -52,8 +52,9 @@ Node 24 (`.nvmrc`) is the only runtime, in dev and in prod. Don't use Bun. `pnpm
 `src/**/*.test.ts(x)` with Node's built-in runner through tsx (`node:test`, `node:assert/strict`, no
 test framework dependency); test files and `src/test-support/` are excluded from the build.
 
-- **Unit tests** cover the pure logic (permissions, session/JWT builders, church people rules,
-  templates, push input/outcome/copy, VAPID keys, request hash) and need nothing.
+- **Unit tests** cover the pure logic and need nothing: permissions, session/JWT builders, church
+  people rules, church links, notification templates, push input/message/outcome/send/copy, VAPID keys
+  and the request hash.
 - **Integration tests** run against a real Postgres only when `TEST_DATABASE_URL` is set, and are
   skipped otherwise: `src/routes/internal/internal-api.test.ts` (the `/internal/*` contract,
   notification idempotency with Resend stubbed, the user routes) and `src/lib/church-people-guard.test.ts`
