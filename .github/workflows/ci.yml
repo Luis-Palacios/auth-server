@@ -43,9 +43,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The service code only: the agent config (.agents/, .claude/) isn't held to it yet.
       - name: Lint
-        run: pnpm exec biome ci src drizzle.config.ts
+        run: pnpm exec biome ci .
       - name: Typecheck
         run: pnpm typecheck
       - name: Build

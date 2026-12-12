@@ -8,5 +8,11 @@
 		}
 	},
 	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-	"files": { "includes": ["**", "!drizzle"] }
+	"files": { "includes": ["**", "!drizzle", "!.agents/skills"] },
+	"overrides": [
+		{
+			"includes": [".claude/settings.json", ".claude/settings.local.json"],
+			"formatter": { "indentStyle": "space", "indentWidth": 2 }
+		}
+	]
 }

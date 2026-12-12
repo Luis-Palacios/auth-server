@@ -9,11 +9,11 @@ if (missing.length === 0) process.exit(0);
 
 const install = 'npm install -g typescript-language-server typescript pyright';
 const text =
-  `Missing on this machine: ${missing.join(', ')}. The language server plugin can't start without it. ` +
-  `Install with: ${install} (then start a new session).`;
+	`Missing on this machine: ${missing.join(', ')}. The language server plugin can't start without it. ` +
+	`Install with: ${install} (then start a new session).`;
 process.stdout.write(
-  JSON.stringify({
-    systemMessage: text,
-    hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `${text} Tell the user once.` },
-  }),
+	JSON.stringify({
+		systemMessage: text,
+		hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `${text} Tell the user once.` },
+	}),
 );

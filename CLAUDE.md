@@ -65,7 +65,7 @@ test framework dependency); test files and `src/test-support/` are excluded from
   `src/test-support/env.js` statically and everything config-dependent with `await import()` after it:
   Biome sorts imports, so import order can't be relied on. `src/test-support/fixtures.ts` creates users
   through better-auth, churches and memberships with SQL, and replaces `resend.emails.send` with a stub.
-- **CI** (`.github/workflows/ci.yml`, every PR and push to `main`): Biome on `src/`, typecheck, build,
+- **CI** (`.github/workflows/ci.yml`, every PR and push to `main`): `biome ci .`, typecheck, build,
   `node dist/migrate.js` on a Postgres service, then `pnpm test` with `TEST_DATABASE_URL` set.
 
 ## Architecture notes
@@ -259,4 +259,6 @@ test framework dependency); test files and `src/test-support/` are excluded from
 - **TypeScript strictness**: `strict`, `noUncheckedIndexedAccess`, and
   `exactOptionalPropertyTypes` are all enabled — code must satisfy these, not just base `strict`.
 - **Formatting/linting**: Biome only (`biome.json`: single quotes, 120-char line width). No
-  ESLint/Prettier config exists — don't add one.
+  ESLint/Prettier config exists — don't add one. `.claude/settings*.json` are formatted with 2 spaces,
+  as Claude Code writes them. `.agents/skills/` is excluded: those skills are identical copies of the
+  workspace repo's (also in members-api and web), so fix them there, not in one copy.
