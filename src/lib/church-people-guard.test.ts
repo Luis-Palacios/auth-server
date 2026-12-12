@@ -169,10 +169,19 @@ describe('church people guard and church switch', { skip: noDatabase }, () => {
 				headers: elder.headers,
 			});
 			assert.equal(await rolesOf(plainUserMemberId), 'user,deacon');
+
+			// An admin may give the admin role, and take it away again.
+			await auth.api.updateMemberRole({
+				body: { memberId: plainUserMemberId, role: ['user', 'admin'], organizationId: churchId },
+				headers: admin.headers,
+			});
+			assert.equal(await rolesOf(plainUserMemberId), 'user,admin');
 			await auth.api.updateMemberRole({
 				body: { memberId: plainUserMemberId, role: 'user', organizationId: churchId },
 				headers: admin.headers,
 			});
+			// The later tests need them a plain user again.
+			assert.equal(await rolesOf(plainUserMemberId), 'user');
 		});
 
 		it('refuses leaving a church', async () => {

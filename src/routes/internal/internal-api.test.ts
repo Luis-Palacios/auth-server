@@ -177,6 +177,8 @@ describe('internal API with a database', { skip: noDatabase }, () => {
 		});
 		beforeEach(() => {
 			resendStub.calls.length = 0;
+			// A test that failed before its send must not hand its stubbed answer to the next one.
+			resendStub.nextAnswer = undefined;
 		});
 		after(async () => {
 			for (const key of keys) await db.delete(notificationSends).where(eq(notificationSends.idempotencyKey, key));
