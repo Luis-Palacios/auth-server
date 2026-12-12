@@ -267,5 +267,6 @@ test framework dependency); test files and `src/test-support/` are excluded from
   `exactOptionalPropertyTypes` are all enabled — code must satisfy these, not just base `strict`.
 - **Formatting/linting**: Biome only (`biome.json`: single quotes, 120-char line width). No
   ESLint/Prettier config exists — don't add one. `.claude/settings*.json` are formatted with 2 spaces,
-  as Claude Code writes them. `.agents/skills/` is excluded: those skills are identical copies of the
-  workspace repo's (also in members-api and web), so fix them there, not in one copy.
+  as Claude Code writes them. `.agents/skills/` is linted but not formatted: those skills are identical
+  copies of the workspace repo's (also in members-api and web, whose Prettier/ESLint would format them
+  differently), so keep their hand formatting and make any fix in every copy, starting with the workspace.
